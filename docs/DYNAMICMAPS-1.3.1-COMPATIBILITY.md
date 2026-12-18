@@ -1,5 +1,13 @@
 # DynamicMaps 1.3.1 compatibility boundary
 
+## SPT 4.1.6 and 4.1.7 support
+
+This branch is intended to produce one shared client build for both SPT 4.1.6 and 4.1.7.
+
+The official [SPT 4.1.7 client modding notes](https://github.com/SP-Tushonka/wiki/blob/main/modding/SPT_41_Modding/417_Changes.md) state that the game assembly is the same file as in 4.1.6 and that client mods keep their class and field names. The notes call out changes to `BundleManager.GetBundleFilePath` and `FakeCertificateHandler.ValidateCertificate`; DynamicMaps Extended does not reference either API. Its project targets `netstandard2.1` and uses BepInEx, Harmony, Unity and Newtonsoft assemblies.
+
+The build script accepts either an SPT 4.1.6 or 4.1.7 installation as its local reference source. One resulting DLL is intended for both versions. This is source/API compatibility evidence, **not an in-game certification**; the new DynamicMaps 1.3.1 addon integration and GUID coexistence still need testing on both versions.
+
 ## Feature ownership
 
 DynamicMaps remains the owner of the map system:
