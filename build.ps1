@@ -186,7 +186,118 @@ try {
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'third-party/tarkov-dev-svg-maps/LICENSE.md') -Destination (Join-Path $pluginOut 'ARTWORK-LICENSE.md')
     $docsOut = Join-Path $pluginOut 'docs'
     New-Item -ItemType Directory -Force -Path $docsOut | Out-Null
-    foreach ($doc in @('ARTWORK-MATRIX.md','BUNDLED-MAPS.md','TEST-STATUS.md')) { Copy-Item -LiteralPath (Join-Path $SourceRoot ('docs/' + $doc)) -Destination $docsOut }
+    foreach ($doc in @('ARTWORK-MATRIX.md','BUNDLED-MAPS.md','TEST-STATUS.md','DYNAMICMAPS-1.3.1-COMPATIBILITY.md')) { Copy-Item -LiteralPath (Join-Path $SourceRoot ('docs/' + $doc)) -Destination $docsOut }
+
+    # Export optional map definitions through DynamicMaps 1.3.1's native Addons loader.
+    # This deliberately replaces the old Extended Harmony patches against the map dropdown.
+    $nativeMapsRoot = Join-Path $dynamicMapsDll.Directory.FullName 'Maps'
+    if (-not (Test-Path -LiteralPath $nativeMapsRoot -PathType Container)) {
+        throw "DynamicMaps native Maps folder is missing: $nativeMapsRoot"
+    }
+
+    $pluginsRootFull = [IO.Path]::GetFullPath($pluginsRoot).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+    $dynamicMapsRootFull = [IO.Path]::GetFullPath($dynamicMapsDll.Directory.FullName)
+    $pluginsRootPrefix = $pluginsRootFull + [IO.Path]::DirectorySeparatorChar
+    if (-not $dynamicMapsRootFull.StartsWith($pluginsRootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "DynamicMaps plugin folder is outside BepInEx/plugins: $dynamicMapsRootFull"
+    }
+    $dynamicMapsRelative = $dynamicMapsRootFull.Substring($pluginsRootPrefix.Length)
+    $dynamicMapsStageRoot = Join-Path (Join-Path $stageRoot 'BepInEx\plugins') $dynamicMapsRelative
+    $addonRoot = Join-Path (Join-Path $dynamicMapsStageRoot 'Addons') 'DynamicMapsExtended'
+    New-Item -ItemType Directory -Force -Path $addonRoot | Out-Null
+
+    $nativeMapDefFiles = @(Get-ChildItem -LiteralPath $nativeMapsRoot -File -Recurse |
+        Where-Object { $_.Extension -ieq '.json' -or $_.Extension -ieq '.jsonc' })
+    if ($nativeMapDefFiles.Count -eq 0) {
+        throw "No native DynamicMaps map definitions were found under: $nativeMapsRoot"
+    }
+
+    function Find-NativeMapDefinition([string]$LocationId) {
+        foreach ($nativeFile in $nativeMapDefFiles) {
+            try {
+                $nativeDefinition = Get-Content -LiteralPath $nativeFile.FullName -Raw | ConvertFrom-Json
+                foreach ($nativeName in @($nativeDefinition.MapInternalNames)) {
+                    if ([string]::Equals([string]$nativeName, $LocationId, [StringComparison]::OrdinalIgnoreCase)) {
+                        return $nativeDefinition
+                    }
+                }
+            }
+            catch {
+                # Ignore unrelated definitions that use a format not needed by this addon.
+            }
+        }
+        return $null
+    }
+
+    $addonMaps = @(
+        [PSCustomObject]@{ Folder = 'Interchange_Backport'; MapFile = 'Interchange_Backport.jsonc'; LocationId = 'Interchange'; CopyNativePresentation = $true },
+        [PSCustomObject]@{ Folder = 'Labs_Backport'; MapFile = 'Labs_Backport.jsonc'; LocationId = 'Laboratory'; CopyNativePresentation = $true },
+        [PSCustomObject]@{ Folder = 'Factory_Classic'; MapFile = 'Factory_Classic.jsonc'; LocationId = 'factory4_day'; CopyNativePresentation = $false },
+        [PSCustomObject]@{ Folder = 'Reserve_Satellite'; MapFile = 'Reserve_Satellite.jsonc'; LocationId = 'RezervBase'; CopyNativePresentation = $true },
+        [PSCustomObject]@{ Folder = 'Icebreaker'; MapFile = 'Icebreaker.jsonc'; LocationId = 'icebreaker'; CopyNativePresentation = $false }
+    )
+
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    foreach ($mapSpec in $addonMaps) {
+        $sourceFolder = Join-Path $mapsRoot $mapSpec.Folder
+        if (-not (Test-Path -LiteralPath $sourceFolder -PathType Container)) {
+            throw "Source addon map folder is missing: $sourceFolder"
+        }
+
+        $destinationFolder = Join-Path $addonRoot $mapSpec.Folder
+        Copy-Item -LiteralPath $sourceFolder -Destination $destinationFolder -Recurse -Force
+        $destinationMapFile = Join-Path $destinationFolder $mapSpec.MapFile
+        if (-not (Test-Path -LiteralPath $destinationMapFile -PathType Leaf)) {
+            throw "Addon map definition was not copied: $destinationMapFile"
+        }
+
+        try { $addonDefinition = Get-Content -LiteralPath $destinationMapFile -Raw | ConvertFrom-Json }
+        catch { throw "Invalid staged addon map definition $destinationMapFile : $($_.Exception.Message)" }
+
+        $mapNames = @($addonDefinition.MapInternalNames)
+        if ($mapNames.Count -eq 0 -or -not ($mapNames | Where-Object { [string]::Equals([string]$_, [string]$mapSpec.LocationId, [StringComparison]::OrdinalIgnoreCase) })) {
+            throw "Addon map $($mapSpec.Folder) does not declare its native EFT location ID '$($mapSpec.LocationId)'."
+        }
+
+        $sourcePrefix = ('Maps/' + $mapSpec.Folder + '/')
+        foreach ($layerProperty in $addonDefinition.Layers.PSObject.Properties) {
+            $imagePath = ([string]$layerProperty.Value.ImagePath).Replace('\', '/')
+            if ($imagePath.StartsWith($sourcePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                $relativeImagePath = $imagePath.Substring($sourcePrefix.Length)
+                $stagedImagePath = Join-Path $destinationFolder (Rel $relativeImagePath)
+                if (-not (Test-Path -LiteralPath $stagedImagePath -PathType Leaf)) {
+                    throw "Addon image is missing after staging: $stagedImagePath"
+                }
+                $layerProperty.Value.ImagePath = $relativeImagePath
+            }
+            elseif (-not $imagePath.StartsWith('DMROOT/', [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Unexpected image path in staged addon map $destinationMapFile : $imagePath"
+            }
+        }
+
+        if ($mapSpec.CopyNativePresentation) {
+            $nativeDefinition = Find-NativeMapDefinition $mapSpec.LocationId
+            if ($null -eq $nativeDefinition) {
+                throw "Could not find the native DynamicMaps map definition for '$($mapSpec.LocationId)' to preserve its labels and static markers."
+            }
+            foreach ($metadataName in @('Labels', 'StaticMarkers')) {
+                $nativeProperty = $nativeDefinition.PSObject.Properties[$metadataName]
+                if ($null -eq $nativeProperty) { continue }
+                $targetProperty = $addonDefinition.PSObject.Properties[$metadataName]
+                if ($null -ne $targetProperty) {
+                    if (@($targetProperty.Value).Count -eq 0) { $targetProperty.Value = $nativeProperty.Value }
+                }
+                else {
+                    $addonDefinition | Add-Member -NotePropertyName $metadataName -NotePropertyValue $nativeProperty.Value
+                }
+            }
+        }
+
+        $serializedDefinition = ConvertTo-Json -InputObject $addonDefinition -Depth 100
+        [IO.File]::WriteAllText($destinationMapFile, $serializedDefinition, $utf8NoBom)
+        Write-Host "Staged DynamicMaps addon map: $($mapSpec.Folder) -> $($mapSpec.LocationId)"
+    }
+    Write-Host 'Validated native DynamicMaps addon packaging for five map definitions.' -ForegroundColor Green
 
     if (-not (Test-Path -LiteralPath $releaseRoot)) { New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null }
     $zip=Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-base.zip'
