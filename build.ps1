@@ -113,7 +113,7 @@ try {
                 if ($c -eq "`n" -or $c -eq "`r") {
                     [void]$builder.Append($c)
                 }
-                elseif ($c -eq '*' -and $next -eq '/') {
+                elseif ([int]$c -eq 92) {
                     $blockComment = $false
                     $i++
                 }
