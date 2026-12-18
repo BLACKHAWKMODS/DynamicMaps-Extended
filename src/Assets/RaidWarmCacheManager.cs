@@ -278,7 +278,7 @@ namespace DynamicMapsExtended
             }
             else if (location == "rezervbase" || location == "reserve")
             {
-                if (!MapStyleManager.WantsSatelliteMapDef(MapStyleKey.Reserve))
+                if (!MapStyleManager.WantsSatelliteArtwork(MapStyleKey.Reserve))
                     return false;
 
                 label = "Reserve";
