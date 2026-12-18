@@ -245,7 +245,10 @@ try {
         }
 
         $destinationFolder = Join-Path $addonRoot $mapSpec.Folder
-        Copy-Item -LiteralPath $sourceFolder -Destination $destinationFolder -Recurse -Force
+        New-Item -ItemType Directory -Force -Path $destinationFolder | Out-Null
+        Get-ChildItem -LiteralPath $sourceFolder -Force | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $destinationFolder -Recurse -Force
+        }
         $destinationMapFile = Join-Path $destinationFolder $mapSpec.MapFile
         if (-not (Test-Path -LiteralPath $destinationMapFile -PathType Leaf)) {
             throw "Addon map definition was not copied: $destinationMapFile"
