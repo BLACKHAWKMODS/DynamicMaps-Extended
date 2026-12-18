@@ -6,6 +6,7 @@
 - Alternate definitions for Manimal Interchange, Labs, Factory Classic, Reserve Satellite and Icebreaker are packaged through DynamicMaps' native `Addons` system using real EFT location IDs.
 - The build stages map images relative to each addon MapDef and carries adjacent `.tiles` files so Extended's raster/tile pipeline remains available.
 - Artwork-bound refresh now uses DynamicMaps 1.3.1's viewport/controller resize path rather than obsolete map-view properties.
+- Removed Extended's floor-selection and Icebreaker scrollbar patches; DynamicMaps builds the floor list from MapDef layers, including Icebreaker's 16 decks.
 - This branch is not release-ready while upstream still declares the Extended plugin GUID incompatible. No GUID change or bypass was added.
 
 - Added faction colours: Black Division grey, UNTAR cyan-blue, and RUAF/Remnant olive green. Change them in F12.
@@ -61,7 +62,7 @@ Major architecture and feature release for SPT 4.1.x.
 - Fixed repeated asset-completion refreshes/cache clears.
 - Removed repeated invalid `MapDef.Name` reflection lookup warnings.
 - Added Fika Headless guard before patching/workers/asset preparation.
-- Added Icebreaker 16-floor slider normalization/safety.
+- Added Icebreaker map-definition support for its 16 mapped decks.
 - Preserved meaningful per-map artwork choices and runtime map-variant integration.
 - Release archives no longer bundle Tarkov.dev raster downloads; they are prepared locally.
 
