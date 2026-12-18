@@ -42,7 +42,7 @@ If F12 displays an older version after updating, close the game and remove `BepI
 - **Factory Classic:** separate artwork for the classic layout.
 - **Manimal Interchange:** support for the backported layout and its floors.
 - **Manimal Labs / LabsBoiler:** support for the expanded layout, with prepared detail levels to improve clarity while moving and zooming the map.
-- **Icebreaker:** Original Satellite and RE3MR artwork options, aligned deck layers, and a 16-floor selector.
+- **Icebreaker:** Original Satellite and RE3MR artwork options with aligned deck layers. Its 16 mapped decks use DynamicMaps' native floor selector.
 - **MapVariants-aware artwork support:** Extended can prepare the correct artwork for supported variants. MapDef selection remains in DynamicMaps' native map-selection settings.
 - Additional artwork for supported standard maps, including Customs, Ground Zero, Factory, Woods, Interchange, The Lab, Reserve, Shoreline, Streets and Labyrinth. Style availability differs by map and floor.
 - Lighthouse uses the available DynamicMaps Vanilla artwork.
