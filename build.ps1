@@ -88,11 +88,87 @@ try {
     }
     Write-Host 'Validated upstream structural lock: 10 maps and all 42 runtime tile paths (zoom/transform/bounds/rotation/layers).' -ForegroundColor Green
 
+    # PowerShell 5.1 ConvertFrom-Json rejects JSONC comments. Strip // and /* */ comments
+    # only when they occur outside quoted JSON strings, preserving newlines and escaped quotes.
+    function Remove-JsonComments([string]$Json) {
+        $builder = New-Object System.Text.StringBuilder
+        $inString = $false
+        $escaped = $false
+        $lineComment = $false
+        $blockComment = $false
+
+        for ($i = 0; $i -lt $Json.Length; $i++) {
+            $c = $Json[$i]
+            $next = if ($i + 1 -lt $Json.Length) { $Json[$i + 1] } else { [char]0 }
+
+            if ($lineComment) {
+                if ($c -eq "`n" -or $c -eq "`r") {
+                    [void]$builder.Append($c)
+                    $lineComment = $false
+                }
+                continue
+            }
+
+            if ($blockComment) {
+                if ($c -eq "`n" -or $c -eq "`r") {
+                    [void]$builder.Append($c)
+                }
+                elseif ($c -eq '*' -and $next -eq '/') {
+                    $blockComment = $false
+                    $i++
+                }
+                continue
+            }
+
+            if ($inString) {
+                [void]$builder.Append($c)
+                if ($escaped) {
+                    $escaped = $false
+                }
+                elseif ($c -eq '`\') {
+                    $escaped = $true
+                }
+                elseif ($c -eq '"') {
+                    $inString = $false
+                }
+                continue
+            }
+
+            if ($c -eq '"') {
+                $inString = $true
+                [void]$builder.Append($c)
+                continue
+            }
+
+            if ($c -eq '/' -and $next -eq '/') {
+                $lineComment = $true
+                $i++
+                continue
+            }
+
+            if ($c -eq '/' -and $next -eq '*') {
+                $blockComment = $true
+                $i++
+                continue
+            }
+
+            [void]$builder.Append($c)
+        }
+
+        if ($blockComment) { throw 'Unterminated block comment in JSONC map definition.' }
+        return $builder.ToString()
+    }
+
+    function ConvertFrom-JsonC([string]$Json) {
+        $cleanJson = Remove-JsonComments $Json
+        return ConvertFrom-Json -InputObject $cleanJson
+    }
+
     # Validate map definitions. Prepared cache PNGs are intentionally absent from this source;
     # all other extension-owned artwork must still be present at build time.
     $mapDefFiles = Get-ChildItem -LiteralPath $mapsRoot -Filter '*.jsonc' -File -Recurse
     foreach ($mapDefFile in $mapDefFiles) {
-        try { $mapDef = Get-Content -LiteralPath $mapDefFile.FullName -Raw | ConvertFrom-Json }
+        try { $mapDef = ConvertFrom-JsonC (Get-Content -LiteralPath $mapDefFile.FullName -Raw) }
         catch { throw "Invalid map definition: $($mapDefFile.FullName) : $($_.Exception.Message)" }
         foreach ($layerProp in $mapDef.Layers.PSObject.Properties) {
             $imagePath = [string]$layerProp.Value.ImagePath
@@ -215,7 +291,7 @@ try {
     function Find-NativeMapDefinition([string]$LocationId) {
         foreach ($nativeFile in $nativeMapDefFiles) {
             try {
-                $nativeDefinition = Get-Content -LiteralPath $nativeFile.FullName -Raw | ConvertFrom-Json
+                $nativeDefinition = ConvertFrom-JsonC (Get-Content -LiteralPath $nativeFile.FullName -Raw)
                 foreach ($nativeName in @($nativeDefinition.MapInternalNames)) {
                     if ([string]::Equals([string]$nativeName, $LocationId, [StringComparison]::OrdinalIgnoreCase)) {
                         return $nativeDefinition
@@ -254,7 +330,7 @@ try {
             throw "Addon map definition was not copied: $destinationMapFile"
         }
 
-        try { $addonDefinition = Get-Content -LiteralPath $destinationMapFile -Raw | ConvertFrom-Json }
+        try { $addonDefinition = ConvertFrom-JsonC (Get-Content -LiteralPath $destinationMapFile -Raw) }
         catch { throw "Invalid staged addon map definition $destinationMapFile : $($_.Exception.Message)" }
 
         $mapNames = @($addonDefinition.MapInternalNames)
