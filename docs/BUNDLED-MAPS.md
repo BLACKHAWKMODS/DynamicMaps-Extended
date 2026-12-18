@@ -12,7 +12,7 @@ The script reads prepared artwork from `C:\SPT 4.1\BepInEx\plugins\DynamicMaps-E
 
 The PowerShell bundler reads metadata from the base build and validates the global readiness marker, all 42 per-layer signatures, each NVTILES2 pack layout/index and all PNG dimensions. It copies the verified files into a separate complete staging folder, mirrors generated previews and tile packs into the native addon folders, creates the ZIP and SHA-256 sidecar, and checks that every expected preview and pack is present in the archive. The source installation and base staging folder are left unchanged.
 
-The base build may defer PNGs that are explicitly listed as generated runtime previews. During complete bundling, each manifest-backed preview referenced by a native DynamicMaps addon MapDef is copied into that addon's map folder, together with its verified sibling `.tiles` pack. Static addon artwork is still required in the base ZIP; only generated manifest previews are deferred.
+The base build may defer PNGs that are explicitly listed as generated runtime previews. During complete bundling, each manifest-backed preview referenced by a native DynamicMaps addon MapDef is copied into that addon's map folder. The addon reuses the already-packaged tile pack under `AssetCache/Packs`, so large `.tiles` files are not duplicated. Static addon artwork is still required in the base ZIP; only generated manifest previews are deferred.
 
 The DLL does not download or generate artwork and has no repair downloader. Missing artwork requires re-extracting the complete ZIP. A base package is a developer intermediate, not a complete installation.
 
