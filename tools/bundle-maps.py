@@ -202,7 +202,7 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         report = ('DynamicMaps Extended 2.5.2 - COMPLETE INSTALLATION\n\n'
                   'Includes the release DLL, all 42 prepared raster layers and native DynamicMaps addon map definitions.\n'
-                  'Prepared addon previews and their high-resolution tile packs are copied beside the native addon map files.\n'
+                  'Prepared addon previews are copied beside the native addon map files; high-resolution tile packs are stored once in AssetCache/Packs.\n'
                   'Requires DynamicMaps 1.3.1+, MapVariants and applicable map mods.\n'
                   'Exit SPT and extract into the SPT root, allowing overwrite.\n'
                   'Keep Maps, Assets and AssetCache together with the DLL. Keep Addons/DynamicMapsExtended inside the DynamicMaps plugin folder.\n'
