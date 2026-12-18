@@ -24,7 +24,7 @@ namespace DynamicMapsExtended
         private const string LegacyGuid = "com.blackhawk.dynamicmapsextended";
         public const string Name = "DynamicMaps Extended";
         public const string Version = "2.5.2";
-        public const string BuildLabel = "2.5.2";
+        public const string BuildLabel = "2.5.2-GUID-TEST";
 
         public const string DynamicMapsGuid = "com.mpstark.dynamicmaps";
         public const string MapVariantsGuid = "com.lennoxp90.mapvariants";
