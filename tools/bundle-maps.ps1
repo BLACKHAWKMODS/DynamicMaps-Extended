@@ -113,7 +113,7 @@ function Assert-Png([string]$Path, $Spec) {
 
 function Assert-TilePack([string]$Path, $Spec) {
     $stream = [IO.File]::OpenRead($Path)
-    $reader = New-Object IO.BinaryReader($stream)
+    $reader = New-Object System.IO.BinaryReader -ArgumentList $stream
     try {
         $magic = [Text.Encoding]::ASCII.GetString($reader.ReadBytes(8))
         if ($magic -ne 'NVTILES2') { throw "Invalid NVTILES2 tile pack: $Path" }
@@ -137,7 +137,7 @@ function Assert-TilePack([string]$Path, $Spec) {
             throw "Tile-pack layout does not match the manifest: $Path"
         }
 
-        $payloadStart = 40L + ([long]$records * 8L)
+        $payloadStart = [long]40 + ([long]$records * [long]8)
         if ($payloadStart -gt $stream.Length) { throw "Truncated tile-pack index: $Path" }
 
         $present = 0
@@ -264,13 +264,13 @@ try {
         Assert-TilePack $packSource $asset.pack
         $packSources[[string]$asset.id] = $packSource
         $packDestination = Join-Path (Join-Path $FullStageRoot 'BepInEx\plugins\DynamicMaps-Extended\AssetCache\Packs') ($packRelative.Replace('/', '\'))
-        $null = $packCount++
+        $packCount = $packCount + 1
 
         $previewRelative = Get-SafeRelativePath ([string]$asset.preview.outputPath)
         $previewSource = Join-Path $sourcePluginRoot ($previewRelative.Replace('/', '\'))
         Assert-Png $previewSource $asset.preview
         $previewSources[$previewRelative.ToLowerInvariant()] = $previewSource
-        $null = $previewCount++
+        $previewCount = $previewCount + 1
 
         if ($null -ne $asset.warm) {
             $warmRelative = Get-SafeRelativePath ([string]$asset.warm.outputPath)
@@ -336,7 +336,8 @@ try {
 
     $addonPreviewCount = 0
     foreach ($definitionFile in $addonDefinitions) {
-        $relativeDefinition = $definitionFile.FullName.Substring($addonRoot.TrimEnd('\','/').Length).TrimStart('\','/')
+        $addonRootFull = [IO.Path]::GetFullPath($addonRoot).TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar))
+        $relativeDefinition = $definitionFile.FullName.Substring($addonRootFull.Length).TrimStart([char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar))
         $parts = $relativeDefinition -split '[\\/]'
         if ($parts.Count -lt 2) { throw "Unexpected addon definition path: $relativeDefinition" }
         $mapFolder = $parts[0]
