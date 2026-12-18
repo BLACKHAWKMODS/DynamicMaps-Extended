@@ -98,9 +98,9 @@ namespace DynamicMapsExtended
         private static readonly Dictionary<string, string> VanillaOverrides =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["maps/interchange_backport/abstract/interchange-ground.svg"] = "Maps/Interchange_TarkovDev/Layers/Interchange-Ground_Level.svg",
-                ["maps/interchange_backport/abstract/interchange-first.svg"] = "Maps/Interchange_TarkovDev/Layers/Interchange-First_Floor.svg",
-                ["maps/interchange_backport/abstract/interchange-second.svg"] = "Maps/Interchange_TarkovDev/Layers/Interchange-Second_Floor.svg"
+                ["interchange_backport/abstract/interchange-ground.svg"] = "Maps/Interchange_TarkovDev/Layers/Interchange-Ground_Level.svg",
+                ["interchange_backport/abstract/interchange-first.svg"] = "Maps/Interchange_TarkovDev/Layers/Interchange-First_Floor.svg",
+                ["interchange_backport/abstract/interchange-second.svg"] = "Maps/Interchange_TarkovDev/Layers/Interchange-Second_Floor.svg"
             };
 
         // Native/extension source-layer -> bundled Satellite replacement.
@@ -339,6 +339,7 @@ namespace DynamicMapsExtended
             TilePackManager.OnStyleChanged();
             RaidWarmCacheManager.OnStyleChanged();
             StyleRefreshManager.RefreshTrackedLayers("artwork setting changed: " + reason);
+            MapDefinitionRefreshManager.OnArtworkSettingChanged();
             FrameDiagnostics.Reset("artwork changed");
         }
 
