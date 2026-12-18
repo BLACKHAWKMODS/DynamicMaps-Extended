@@ -317,7 +317,7 @@ try {
     }
     Copy-VerifiedFile $globalMarker (Join-Path $fullPluginRoot ('AssetCache\State\' + $manifest.assetSet + '.ready'))
 
-    # Mirror generated map previews and tile packs into the native DynamicMaps addon folders.
+    # Mirror generated preview PNGs into DynamicMaps addons; reuse central tile packs.
     $addonRoot = Join-Path (Join-Path (Join-Path $FullStageRoot 'BepInEx\plugins') $dynamicMapsRelative) 'Addons\DynamicMapsExtended'
     if (-not (Test-Path -LiteralPath $addonRoot -PathType Container)) {
         throw "Staged DynamicMaps addon folder is missing: $addonRoot"
@@ -363,11 +363,17 @@ try {
             }
 
             $sourcePreview = $previewSources[$previewRelative.Replace('\','/').ToLowerInvariant()]
-            $sourcePack = $packSources[[string]$entry.id]
             $addonImage = Join-Path (Join-Path $addonRoot $mapFolder) $imageRelative.Replace('/', '\')
-            $addonPack = [IO.Path]::ChangeExtension($addonImage, '.tiles')
+
+            # The verified high-resolution pack was already copied once into
+            # DynamicMaps-Extended/AssetCache/Packs. The runtime resolves this addon
+            # preview back to that shared pack, so do not duplicate the large .tiles file.
+            $sharedPack = Join-Path (Join-Path $fullPluginRoot 'AssetCache\Packs') $packRelative
+            if (-not (Test-Path -LiteralPath $sharedPack -PathType Leaf)) {
+                throw "Shared high-resolution tile pack is missing for addon layer: $manifestKey"
+            }
+
             Copy-VerifiedFile $sourcePreview $addonImage
-            Copy-VerifiedFile $sourcePack $addonPack
             $addonPreviewCount++
         }
     }
@@ -375,12 +381,12 @@ try {
     if ($addonPreviewCount -ne 25) {
         throw "Expected 25 generated native addon previews; packaged $addonPreviewCount."
     }
-    Write-Host "Mirrored $addonPreviewCount native addon previews and matching tile packs." -ForegroundColor Green
+    Write-Host "Mirrored $addonPreviewCount native addon previews; reused shared tile packs without duplicates." -ForegroundColor Green
 
     $report = @'
 DynamicMaps Extended 2.5.2 - COMPLETE INSTALLATION
 
-Includes the release DLL, all 42 prepared raster layers, 10 warm atlases, readiness records and native DynamicMaps addon artwork.
+Includes the release DLL, all 42 prepared raster layers, 10 warm atlases, readiness records and native DynamicMaps addon artwork. Shared high-resolution tile packs are stored only once.
 Requires DynamicMaps 1.3.1+, MapVariants and applicable map mods.
 Exit SPT and extract into the SPT root, allowing overwrite.
 Keep Maps, Assets and AssetCache together with the DLL. Keep Addons/DynamicMapsExtended inside the DynamicMaps plugin folder.
