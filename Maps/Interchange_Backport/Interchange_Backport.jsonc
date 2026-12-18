@@ -3,7 +3,7 @@
   "Author": "Tarkov.dev / Shebuka",
   "AuthorLink": "https://github.com/the-hideout/tarkov-dev-svg-maps",
   "MapInternalNames": [
-    "dmext_interchange_backport"
+    "Interchange"
   ],
   "CoordinateRotation": 180,
   "Bounds": {
