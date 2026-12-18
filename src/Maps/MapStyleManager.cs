@@ -92,9 +92,9 @@ namespace DynamicMapsExtended
             new Dictionary<string, StyleResolution>(StringComparer.OrdinalIgnoreCase);
 
 
-        // Extension alias source-layer -> DynamicMaps' own native SVG artwork. This is intentionally
-        // separate from Abstract: Manimal Interchange can show the original DynamicMaps map while
-        // still keeping its newer tarkov.dev Abstract/Satellite choices.
+        // Manimal Interchange addon layer -> DynamicMaps' own native SVG artwork. This is intentionally
+        // separate from Abstract: the backport can show DynamicMaps Vanilla while still keeping
+        // its newer Tarkov.dev Abstract/Satellite artwork choices.
         private static readonly Dictionary<string, string> VanillaOverrides =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
