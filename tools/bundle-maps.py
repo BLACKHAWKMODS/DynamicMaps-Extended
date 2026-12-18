@@ -109,10 +109,10 @@ def main():
         print(f'PASS: all {len(manifest["assets"])} layers match the runtime readiness checks.', flush=True)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         report = ('DynamicMaps Extended 2.5.2 - COMPLETE INSTALLATION\n\n'
-                  'Includes the release DLL and all 42 prepared raster layers.\n'
-                  'Requires original DynamicMaps, MapVariants and applicable map mods.\n'
+                  'Includes the release DLL, all 42 prepared raster layers and native DynamicMaps addon map definitions.\n'
+                  'Requires DynamicMaps 1.3.1+, MapVariants and applicable map mods.\n'
                   'Exit SPT and extract into the SPT root, allowing overwrite.\n'
-                  'Keep Maps, Assets and AssetCache together with the DLL.\n'
+                  'Keep Maps, Assets and AssetCache together with the DLL. Keep Addons/DynamicMapsExtended inside the DynamicMaps plugin folder.\n'
                   'No runtime downloader or map generation is included.\n'
                   'Re-extract this complete ZIP to repair missing artwork.\n'
                   'First-use artwork loading can still cause a brief hitch.\n'
@@ -122,13 +122,21 @@ def main():
             for info in base.infolist():
                 if info.is_dir():
                     continue
-                name = info.filename.replace('\\', '/')
-                if not name.startswith(PREFIX):
-                    raise ValueError('Unexpected installation entry: ' + name)
-                relative = name[len(PREFIX):]
-                if relative in additions or '/AssetCache/' in name or relative == 'BUNDLE-README.txt':
+                name = info.filename.replace('\\\\', '/')
+                if name.startswith(PREFIX):
+                    relative = name[len(PREFIX):]
+                    if relative in additions or '/AssetCache/' in name or relative == 'BUNDLE-README.txt':
+                        continue
+                    output.writestr(name, base.read(info))
                     continue
-                output.writestr(name, base.read(info))
+
+                # DynamicMaps 1.3.1 loads map definitions from its native Addons folder.
+                # Preserve those packaged addon files alongside the standalone Extended plugin.
+                if name.startswith('BepInEx/plugins/') and '/Addons/DynamicMapsExtended/' in '/' + name:
+                    output.writestr(name, base.read(info))
+                    continue
+
+                raise ValueError('Unexpected installation entry: ' + name)
             for index, (relative, path) in enumerate(additions.items(), 1):
                 output.write(path, PREFIX + relative.replace('\\', '/'))
                 if index % 20 == 0:
