@@ -11,7 +11,7 @@ function Rel([string]$Path) { return $Path.Replace('/', [IO.Path]::DirectorySepa
 
 try {
     Write-Host '============================================================='
-    Write-Host ' DynamicMaps Extended 2.5.2'
+    Write-Host ' DynamicMaps Extended 2.5.2 - GUID TEST'
     Write-Host '============================================================='
     Write-Host ''
     Write-Host 'Build is OFFLINE. It does not download map artwork.'
@@ -379,7 +379,7 @@ try {
     Write-Host 'Validated native DynamicMaps addon packaging for five map definitions.' -ForegroundColor Green
 
     if (-not (Test-Path -LiteralPath $releaseRoot)) { New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null }
-    $zip=Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-base.zip'
+    $zip=Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-GUID-TEST-base.zip'
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     Compress-Archive -Path (Join-Path $stageRoot '*') -DestinationPath $zip -Force
 
