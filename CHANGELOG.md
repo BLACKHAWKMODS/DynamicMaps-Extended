@@ -1,5 +1,13 @@
 # DynamicMaps Extended 2.5.0
 
+## Unreleased — DynamicMaps 1.3.1 compatibility work
+
+- Removed Extended's custom map-definition injection and dropdown-filter patches. DynamicMaps now owns map loading, addon discovery and map selection.
+- Alternate definitions for Manimal Interchange, Labs, Factory Classic, Reserve Satellite and Icebreaker are packaged through DynamicMaps' native `Addons` system using real EFT location IDs.
+- The build stages map images relative to each addon MapDef and carries adjacent `.tiles` files so Extended's raster/tile pipeline remains available.
+- Artwork-bound refresh now uses DynamicMaps 1.3.1's viewport/controller resize path rather than obsolete map-view properties.
+- This branch is not release-ready while upstream still declares the Extended plugin GUID incompatible. No GUID change or bypass was added.
+
 - Added faction colours: Black Division grey, UNTAR cyan-blue, and RUAF/Remnant olive green. Change them in F12.
 - UNTAR leaders and officers now use boss stars and DynamicMaps boss visibility settings. Followers keep arrows.
 - Black Division markers have a light outline for visibility on dark maps.
