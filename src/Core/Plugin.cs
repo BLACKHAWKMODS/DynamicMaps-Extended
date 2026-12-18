@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace DynamicMapsExtended
 {
-    [BepInPlugin("com.blackhawk.dynamicmapsextended", "DynamicMaps Extended", "2.5.2")]
+    [BepInPlugin("com.blkhawk.dynamicmapsextended", "DynamicMaps Extended", "2.5.2")]
     [BepInDependency("com.mpstark.dynamicmaps", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.lennoxp90.mapvariants", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.lennoxp90.factoryclassic", BepInDependency.DependencyFlags.SoftDependency)]
@@ -20,7 +20,8 @@ namespace DynamicMapsExtended
     [BepInDependency("com.fika.headless", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "com.blackhawk.dynamicmapsextended";
+        public const string Guid = "com.blkhawk.dynamicmapsextended";
+        private const string LegacyGuid = "com.blackhawk.dynamicmapsextended";
         public const string Name = "DynamicMaps Extended";
         public const string Version = "2.5.2";
         public const string BuildLabel = "2.5.2";
@@ -65,6 +66,7 @@ namespace DynamicMapsExtended
                 return;
             }
 
+            MigrateLegacyConfig();
             MapStyleManager.Bind(Config);
 
             _harmony = new Harmony(Guid);
@@ -101,6 +103,29 @@ namespace DynamicMapsExtended
 
             if (DebugEnabled)
                 LogDiagnosticSnapshot("startup");
+        }
+
+        private void MigrateLegacyConfig()
+        {
+            var legacyPath = System.IO.Path.Combine(Paths.ConfigPath, LegacyGuid + ".cfg");
+            var currentPath = System.IO.Path.Combine(Paths.ConfigPath, Guid + ".cfg");
+
+            // The GUID change gives BepInEx a new config filename. Copy the old file once,
+            // then reload before any settings are bound so their existing values are reused.
+            // Keep the legacy file as a backup and never overwrite a new config.
+            if (!System.IO.File.Exists(legacyPath) || System.IO.File.Exists(currentPath))
+                return;
+
+            try
+            {
+                System.IO.File.Copy(legacyPath, currentPath, false);
+                Config.Reload();
+                Logger.LogInfo($"Migrated configuration from {LegacyGuid}.cfg to {Guid}.cfg. The original file was kept.");
+            }
+            catch (System.Exception ex)
+            {
+                Logger.LogWarning($"Could not migrate the previous configuration. You can manually copy {LegacyGuid}.cfg to {Guid}.cfg. Details: {ex}");
+            }
         }
 
         private void Update()
