@@ -2,11 +2,13 @@
 
 The complete ZIP contains the addon, all 42 prepared raster packs, 42 previews, 10 warm atlases and 43 provenance/readiness records. Original DynamicMaps and MapVariants remain separate dependencies.
 
-Build the base package with `build.ps1`, then use Python 3.11 or newer:
+Build the base package with `build.ps1`, then create the complete ZIP using Windows PowerShell 5.1 (no Python installation required):
 
-```text
-python tools/bundle-maps.py --base-zip BASE.zip --plugin-root PREPARED_EXTENDED_FOLDER --output DynamicMaps-Extended-2.5.2-GUID-TEST-SPT4.1.6-4.1.7.zip
+```powershell
+.\tools\bundle-maps.ps1 -SptRoot "C:\SPT 4.1"
 ```
+
+The script reads prepared artwork from `C:\SPT 4.1\BepInEx\plugins\DynamicMaps-Extended`, leaves the base build untouched, and writes the complete ZIP and SHA-256 file under `artifacts\release`.
 
 The bundler uses metadata from the base ZIP. It verifies the prepared cache's metadata hash, per-layer signature, NVTILES2 index/layout and image dimensions, then checks all ZIP CRCs and writes a SHA-256 sidecar. Source files are read only. ZIP64 is supported; staging files, logs and unrelated cache files are excluded.
 
