@@ -39,9 +39,9 @@ Users choose alternate definitions through DynamicMaps' native map-selection pre
 
 Raster assets copied into the addon folder are recognised as Extended-owned assets. Their adjacent `.tiles` packs continue to use Extended's asynchronous raster/tile pipeline. Style overlays and other artwork remain in the standalone Extended plugin folder.
 
-## Upstream load blocker
+## Upstream load blocker and test GUID
 
-The current upstream DynamicMaps source still declares:
+The upstream DynamicMaps source declares:
 
 ```csharp
 [BepInIncompatibility("com.blackhawk.dynamicmapsextended")]
@@ -49,7 +49,11 @@ The current upstream DynamicMaps source still declares:
 
 Source: [DynamicMaps Plugin.cs](https://github.com/acidphantasm/SPT-DynamicMaps/blob/main/Plugin/Plugin.cs).
 
-That declaration prevents the current DynamicMaps and Extended plugins from loading together. This branch deliberately does **not** change Extended's plugin GUID or bypass the upstream guard. The upstream maintainer must review and remove/replace that incompatibility declaration before the plugins can be tested or released together.
+This test branch changes Extended's BepInEx plugin GUID and Harmony owner ID to `com.blkhawk.dynamicmapsextended`. That avoids this specific incompatibility attribute because it names the old GUID exactly. It does **not** establish that the plugins are runtime-compatible, remove other potential Harmony/API conflicts, or represent approval from the DynamicMaps maintainer.
+
+The plugin also performs a one-time config migration: when `com.blackhawk.dynamicmapsextended.cfg` exists and `com.blkhawk.dynamicmapsextended.cfg` does not, it copies the old file to the new filename and reloads it before binding settings. The old file is not deleted or overwritten.
+
+Do not publish this as a confirmed compatibility release until both plugins have been built and tested together in-game, including addon discovery/selection, artwork switching, marker alignment and Fika client/headless behaviour.
 
 ## Validation status
 
