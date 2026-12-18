@@ -114,11 +114,10 @@ def main():
                 if kind == 'preview':
                     preview_sources[spec['outputPath'].replace('\\', '/').casefold()] = image
 
-        # Native DynamicMaps addon MapDefs resolve their ImagePath relative to
-        # Addons/DynamicMapsExtended/<map folder>. Mirror only manifest-backed
-        # generated previews and their verified tile packs next to those images.
-        # This lets the addon use the same async/high-resolution tile pipeline as
-        # the standalone Extended maps without putting generated artwork in Git.
+        # Native DynamicMaps addon MapDefs resolve previews relative to
+        # Addons/DynamicMapsExtended/<map folder>. Mirror only the generated PNGs.
+        # The runtime maps addon previews back to the single shared tile pack already
+        # stored in AssetCache/Packs, avoiding a second copy of large .tiles files.
         addon_additions = {}
         addon_marker = 'Addons/DynamicMapsExtended/'
         addon_definition_count = 0
@@ -178,12 +177,16 @@ def main():
                 addon_image_target = (
                     PurePosixPath(addon_prefix) / map_folder / image_relative
                 ).as_posix()
-                addon_pack_target = PurePosixPath(addon_image_target).with_suffix('.tiles').as_posix()
-                for target, source in ((addon_image_target, preview), (addon_pack_target, pack)):
-                    existing = addon_additions.get(target)
-                    if existing is not None and existing != source:
-                        raise ValueError('Conflicting prepared assets target the same addon path: ' + target)
-                    addon_additions[target] = source
+                shared_pack_key = 'AssetCache/Packs/' + entry['pack']['outputPath']
+                if shared_pack_key not in additions:
+                    raise ValueError('Shared prepared tile pack is missing from the central cache: ' + manifest_path)
+
+                # Keep the addon preview beside its native MapDef, but reuse the
+                # single verified pack already stored in AssetCache/Packs.
+                existing = addon_additions.get(addon_image_target)
+                if existing is not None and existing != preview:
+                    raise ValueError('Conflicting prepared previews target the same addon path: ' + addon_image_target)
+                addon_additions[addon_image_target] = preview
 
                 addon_preview_count += 1
 
@@ -195,7 +198,7 @@ def main():
         addon_snapshots = {key: (path.stat().st_size, path.stat().st_mtime_ns)
                            for key, path in addon_additions.items()}
         print(f'PASS: all {len(manifest["assets"])} layers match the runtime readiness checks.', flush=True)
-        print(f'PASS: mirrored {addon_preview_count} prepared addon previews and {addon_preview_count} sibling tile packs across {addon_definition_count} native addon definitions.', flush=True)
+        print(f'PASS: mirrored {addon_preview_count} prepared addon previews across {addon_definition_count} native addon definitions; shared tile packs are reused without duplicates.', flush=True)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         report = ('DynamicMaps Extended 2.5.2 - COMPLETE INSTALLATION\n\n'
                   'Includes the release DLL, all 42 prepared raster layers and native DynamicMaps addon map definitions.\n'
@@ -255,7 +258,7 @@ def main():
         if not all(PREFIX + relative.replace('\\', '/') in names for relative in additions):
             raise ValueError('Missing bundled assets')
         if not set(addon_additions).issubset(names):
-            raise ValueError('Missing prepared native addon artwork or tile packs')
+            raise ValueError('Missing prepared native addon previews')
         if any('/Staging/' in name or name.endswith('asset-preparation.log') for name in names):
             raise ValueError('Unexpected staging/log files')
     with args.output.open('rb') as stream:
