@@ -9,6 +9,7 @@
 - Removed Extended's floor-selection and Icebreaker scrollbar patches; DynamicMaps builds the floor list from MapDef layers, including Icebreaker's 16 decks.
 - Test branch changes the plugin and Harmony GUID to `com.blkhawk.dynamicmapsextended`, bypassing only upstream's exact metadata guard against the old GUID. This is not proof of runtime compatibility and still requires in-game testing.
 - Existing settings are copied once from `com.blackhawk.dynamicmapsextended.cfg` to the new config filename when needed; the old file is preserved.
+- The test package targets both SPT 4.1.6 and 4.1.7 with one shared DLL; the 4.1.7 client assembly is unchanged from 4.1.6. Runtime compatibility with the new addon integration remains unverified.
 
 - Added faction colours: Black Division grey, UNTAR cyan-blue, and RUAF/Remnant olive green. Change them in F12.
 - UNTAR leaders and officers now use boss stars and DynamicMaps boss visibility settings. Followers keep arrows.
