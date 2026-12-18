@@ -608,16 +608,35 @@ namespace DynamicMapsExtended
             try
             {
                 var absolute = ResolveAbsolutePath(imagePath);
-                var root = Path.GetFullPath(Plugin.ExtensionRoot)
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                    + Path.DirectorySeparatorChar;
+                if (string.IsNullOrEmpty(absolute))
+                    return false;
 
-                return absolute.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+                if (IsWithinRoot(absolute, Plugin.ExtensionRoot))
+                    return true;
+
+                // DynamicMaps 1.3.1 resolves extension map files from Addons/<addon>/<map>.
+                // Keep Extended raster layers on the same async/tile pipeline when loaded there.
+                var addonRoot = Path.Combine(
+                    DynamicMapsBridge.PluginPath,
+                    "Addons",
+                    "DynamicMapsExtended");
+                return IsWithinRoot(absolute, addonRoot);
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static bool IsWithinRoot(string absolutePath, string rootPath)
+        {
+            if (string.IsNullOrWhiteSpace(absolutePath) || string.IsNullOrWhiteSpace(rootPath))
+                return false;
+
+            var root = Path.GetFullPath(rootPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(absolutePath).StartsWith(root, StringComparison.OrdinalIgnoreCase);
         }
 
         private static object GetLayerDef(object mapLayer)
