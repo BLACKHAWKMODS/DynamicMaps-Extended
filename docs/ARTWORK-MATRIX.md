@@ -15,6 +15,6 @@
 | Shoreline | DynamicMaps Vanilla, Satellite |
 | Streets | DynamicMaps Vanilla, Abstract |
 | Labyrinth | DynamicMaps Vanilla, Satellite |
-| Icebreaker | Satellite artwork; 16-floor selector retained |
+| Icebreaker | Satellite artwork; 16 mapped decks through DynamicMaps' native floor selector |
 
 Single-choice maps remain visible in F12 as `(... Only Available)` rather than creating duplicate choices.
