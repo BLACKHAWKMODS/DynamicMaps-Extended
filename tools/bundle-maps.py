@@ -170,6 +170,11 @@ def main():
                 if preview is None or pack is None:
                     raise ValueError('Prepared preview or tile pack is missing for native addon layer: ' + manifest_path)
 
+                expected_pack_path = PurePosixPath(entry['preview']['outputPath']).with_suffix('.tiles')
+                actual_pack_path = PurePosixPath(entry['pack']['outputPath'])
+                if actual_pack_path.as_posix().casefold() != expected_pack_path.as_posix().casefold():
+                    raise ValueError('Preview and tile-pack paths do not correspond for native addon layer: ' + manifest_path)
+
                 addon_image_target = (
                     PurePosixPath(addon_prefix) / map_folder / image_relative
                 ).as_posix()
