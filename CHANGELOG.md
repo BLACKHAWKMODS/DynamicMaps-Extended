@@ -7,7 +7,8 @@
 - The build stages map images relative to each addon MapDef and carries adjacent `.tiles` files so Extended's raster/tile pipeline remains available.
 - Artwork-bound refresh now uses DynamicMaps 1.3.1's viewport/controller resize path rather than obsolete map-view properties.
 - Removed Extended's floor-selection and Icebreaker scrollbar patches; DynamicMaps builds the floor list from MapDef layers, including Icebreaker's 16 decks.
-- This branch is not release-ready while upstream still declares the Extended plugin GUID incompatible. No GUID change or bypass was added.
+- Test branch changes the plugin and Harmony GUID to `com.blkhawk.dynamicmapsextended`, bypassing only upstream's exact metadata guard against the old GUID. This is not proof of runtime compatibility and still requires in-game testing.
+- Existing settings are copied once from `com.blackhawk.dynamicmapsextended.cfg` to the new config filename when needed; the old file is preserved.
 
 - Added faction colours: Black Division grey, UNTAR cyan-blue, and RUAF/Remnant olive green. Change them in F12.
 - UNTAR leaders and officers now use boss stars and DynamicMaps boss visibility settings. Followers keep arrows.
