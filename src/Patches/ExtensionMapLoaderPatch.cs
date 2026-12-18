@@ -22,6 +22,7 @@ namespace DynamicMapsExtended
         private static FieldInfo _mapDefsField;
         private static FieldInfo _nameFilterField;
         private static MethodInfo _mapDefLoadMethod;
+        private static bool _mapDefLoadTakesAddonName;
         private static MethodInfo _filteredMethod;
         private static MethodInfo _changeAvailableMethod;
         private static Type _mapDefType;
@@ -65,9 +66,14 @@ namespace DynamicMapsExtended
             _mapDefType ??= AccessTools.TypeByName("DynamicMaps.Data.MapDef")
                 ?? throw new MissingMemberException("DynamicMaps.Data.MapDef not found");
 
-            _mapDefLoadMethod ??= AccessTools.Method(_mapDefType, "LoadFromPath", new[] { typeof(string) });
+            // DynamicMaps 1.3.x added the optional addonName argument. Reflection still
+            // requires both parameters to be supplied, even though the second is optional.
+            // Retain the one-argument fallback for older DynamicMaps builds.
+            _mapDefLoadMethod ??= AccessTools.Method(_mapDefType, "LoadFromPath", new[] { typeof(string), typeof(string) })
+                ?? AccessTools.Method(_mapDefType, "LoadFromPath", new[] { typeof(string) });
             if (_mapDefLoadMethod == null)
                 throw new MissingMethodException(_mapDefType.FullName, "LoadFromPath");
+            _mapDefLoadTakesAddonName = _mapDefLoadMethod.GetParameters().Length == 2;
         }
 
         private static void LoadExtensionDefinitions(object dropdown)
@@ -96,14 +102,24 @@ namespace DynamicMapsExtended
                 if (writeTimes.Contains(path) && writeTimes[path] is DateTime previous && previous == writeTime)
                     continue;
 
-                var mapDef = _mapDefLoadMethod.Invoke(null, new object[] { path });
+                var definitionToLoad = PrepareDefinitionForDynamicMaps(path);
+                var loadArguments = _mapDefLoadTakesAddonName
+                    ? new object[] { definitionToLoad, null }
+                    : new object[] { definitionToLoad };
+                var mapDef = _mapDefLoadMethod.Invoke(null, loadArguments);
                 if (mapDef == null)
                 {
                     Plugin.Log?.LogWarning($"DynamicMaps Extended could not load MapDef: {path}");
                     continue;
                 }
 
-                ResolveLayerPaths(mapDef);
+                // Loading a staged copy gives DynamicMaps absolute artwork paths for its
+                // stricter 1.3.x validation. Keep the stable selection ID tied to the
+                // original definition rather than the generated runtime copy.
+                AccessTools.Property(mapDef.GetType(), "SelectionId")?.SetValue(
+                    mapDef,
+                    Path.GetRelativePath(DynamicMapsBridge.PluginPath, path).Replace('\\', '/'));
+
                 CopyNativePresentationMetadata(mapDef, mapDefs);
                 writeTimes[path] = writeTime;
                 mapDefs[path] = mapDef;
@@ -151,6 +167,90 @@ namespace DynamicMapsExtended
             {
                 return false;
             }
+        }
+
+        private static string PrepareDefinitionForDynamicMaps(string definitionPath)
+        {
+            var source = File.ReadAllText(definitionPath);
+            var rewritten = ImagePathRegex.Replace(source, match =>
+            {
+                var imagePath = match.Groups["path"].Value;
+                var absolutePath = ResolveBundledArtworkPath(imagePath);
+                if (string.IsNullOrEmpty(absolutePath))
+                    return match.Value;
+
+                var pathGroup = match.Groups["path"];
+                var relativeStart = pathGroup.Index - match.Index;
+                return match.Value.Substring(0, relativeStart)
+                    + absolutePath.Replace('\\', '/')
+                    + match.Value.Substring(relativeStart + pathGroup.Length);
+            });
+
+            // Native DynamicMaps-relative image paths do not need rewriting. Definitions
+            // containing extension artwork are staged outside Maps so DynamicMaps' own
+            // recursive loader cannot mistake the generated copies for separate map entries.
+            if (string.Equals(source, rewritten, StringComparison.Ordinal))
+                return definitionPath;
+
+            var relativeDefinition = Path.GetRelativePath(Plugin.MapsRoot, definitionPath);
+            if (Path.IsPathRooted(relativeDefinition) ||
+                relativeDefinition.Equals("..", StringComparison.Ordinal) ||
+                relativeDefinition.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                relativeDefinition.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+                throw new InvalidDataException($"Map definition is outside the extension Maps folder: {definitionPath}");
+
+            var stagingRoot = Path.Combine(Plugin.ExtensionRoot, ".runtime", "MapDefs");
+            var stagingPath = GetContainedPath(stagingRoot, relativeDefinition);
+            var stagingDirectory = Path.GetDirectoryName(stagingPath);
+            if (!string.IsNullOrEmpty(stagingDirectory))
+                Directory.CreateDirectory(stagingDirectory);
+
+            if (!File.Exists(stagingPath) ||
+                !string.Equals(File.ReadAllText(stagingPath), rewritten, StringComparison.Ordinal))
+                File.WriteAllText(stagingPath, rewritten);
+
+            Plugin.Debug($"Prepared DynamicMaps-compatible MapDef: {Path.GetFileName(definitionPath)}");
+            return stagingPath;
+        }
+
+        private static string ResolveBundledArtworkPath(string imagePath)
+        {
+            const string dynamicMapsPrefix = "DMROOT/";
+            const string extensionMapsPrefix = "Maps/";
+
+            string root;
+            string relativePath;
+            if (imagePath.StartsWith(dynamicMapsPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                root = DynamicMapsBridge.PluginPath;
+                relativePath = imagePath.Substring(dynamicMapsPrefix.Length);
+            }
+            else if (imagePath.StartsWith(extensionMapsPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                root = Plugin.ExtensionRoot;
+                relativePath = imagePath;
+            }
+            else
+            {
+                // Marker images and other DynamicMaps-owned resources keep their native paths.
+                return null;
+            }
+
+            var fullPath = GetContainedPath(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(fullPath) || new FileInfo(fullPath).Length == 0)
+                throw new FileNotFoundException($"Map artwork is missing or empty: {fullPath}");
+            return fullPath;
+        }
+
+        private static string GetContainedPath(string root, string relativePath)
+        {
+            var fullRoot = Path.GetFullPath(root)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                + Path.DirectorySeparatorChar;
+            var fullPath = Path.GetFullPath(Path.Combine(fullRoot, relativePath));
+            if (!fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Artwork path escapes its owning plugin folder: {relativePath}");
+            return fullPath;
         }
 
         private static void CopyNativePresentationMetadata(object extensionMapDef, IDictionary mapDefs)
@@ -329,64 +429,7 @@ namespace DynamicMapsExtended
             return sawName;
         }
 
-        private static void ResolveLayerPaths(object mapDef)
-        {
-            var layersProperty = AccessTools.Property(mapDef.GetType(), "Layers");
-            if (!(layersProperty?.GetValue(mapDef) is IDictionary layers))
-                return;
 
-            foreach (DictionaryEntry entry in layers)
-            {
-                var layerDef = entry.Value;
-                if (layerDef == null) continue;
-
-                var imagePathProperty = AccessTools.Property(layerDef.GetType(), "ImagePath");
-                if (imagePathProperty == null || !imagePathProperty.CanWrite) continue;
-
-                var imagePath = imagePathProperty.GetValue(layerDef) as string;
-                if (string.IsNullOrWhiteSpace(imagePath) || Path.IsPathRooted(imagePath))
-                    continue;
-
-                // DMROOT/ is an explicit reference to artwork already shipped by DynamicMaps.
-                // This is how Manimal Interchange reuses the verified Tarkov.dev SVGs exactly,
-                // instead of copying/splitting them into a second potentially broken version.
-                const string dmRootPrefix = "DMROOT/";
-                if (imagePath.StartsWith(dmRootPrefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    var nativeRelative = imagePath.Substring(dmRootPrefix.Length)
-                        .Replace('/', Path.DirectorySeparatorChar);
-                    var nativeAbsolute = Path.GetFullPath(Path.Combine(DynamicMapsBridge.PluginPath, nativeRelative));
-
-                    var dmRoot = Path.GetFullPath(DynamicMapsBridge.PluginPath)
-                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                        + Path.DirectorySeparatorChar;
-
-                    if (!nativeAbsolute.StartsWith(dmRoot, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException($"DynamicMaps artwork path escapes DynamicMaps folder: {imagePath}");
-
-                    if (!File.Exists(nativeAbsolute))
-                        throw new FileNotFoundException($"Referenced DynamicMaps artwork does not exist: {nativeAbsolute}");
-
-                    imagePathProperty.SetValue(layerDef, nativeAbsolute);
-                    continue;
-                }
-
-                var normalized = imagePath.Replace('/', Path.DirectorySeparatorChar);
-                var absolute = Path.GetFullPath(Path.Combine(Plugin.ExtensionRoot, normalized));
-
-                var root = Path.GetFullPath(Plugin.ExtensionRoot)
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                    + Path.DirectorySeparatorChar;
-
-                if (!absolute.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Extension image path escapes its plugin folder: {imagePath}");
-
-                // Only extension-owned paths are made absolute. A missing source file is left
-                // untouched so DynamicMaps can still resolve its own relative artwork naturally.
-                if (File.Exists(absolute))
-                    imagePathProperty.SetValue(layerDef, absolute);
-            }
-        }
     }
 
     [HarmonyPatch]
