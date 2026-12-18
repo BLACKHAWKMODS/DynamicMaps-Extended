@@ -209,9 +209,8 @@ namespace DynamicMapsExtended
             if (PluginDetection.Loaded(Plugin.ManimalInterchangeGuid))
                 BindOverrideIfUseful(config, MapStyleKey.InterchangeManimal, "Interchange (Manimal)");
 
-            // Always expose The Lab when there is a real Vanilla/Satellite choice. If the current
-            // Manimal Labs replacement is installed, MapAliasPatch uses this same setting to decide
-            // whether to show DynamicMaps Vanilla or the bundled current Tarkov.dev Satellite map.
+            // The Labs backport is a separate native DynamicMaps addon choice. These settings
+            // control its artwork only; DynamicMaps owns which MapDef is selected.
             BindOverrideIfUseful(config, MapStyleKey.Labs, "The Lab");
 
             BindOverrideIfUseful(config, MapStyleKey.Reserve, "Reserve");
@@ -340,7 +339,6 @@ namespace DynamicMapsExtended
             TilePackManager.OnStyleChanged();
             RaidWarmCacheManager.OnStyleChanged();
             StyleRefreshManager.RefreshTrackedLayers("artwork setting changed: " + reason);
-            MapDefinitionRefreshManager.OnArtworkSettingChanged();
             FrameDiagnostics.Reset("artwork changed");
         }
 
@@ -484,9 +482,6 @@ namespace DynamicMapsExtended
 
         internal static string DescribeSettings()
             => $"global={ArtworkMode?.Value ?? "<unbound>"}, per-map choices=verified meaningful artwork only";
-
-        internal static bool WantsSatelliteMapDef(MapStyleKey map)
-            => WantsSatelliteArtwork(map);
 
         internal static bool WantsSatelliteArtwork(MapStyleKey map)
         {
