@@ -2,7 +2,7 @@
   "DisplayName": "Reserve (Satellite - DynamicMaps Extended)",
   "Author": "Shebuka via Tarkov.dev",
   "AuthorLink": "https://github.com/the-hideout/tarkov-dev-svg-maps/",
-  "MapInternalNames": [ "dmext_reserve_satellite" ],
+  "MapInternalNames": [ "RezervBase" ],
   "CoordinateRotation": 180,
   "Bounds": {
     "Min": { "x": -303, "y": -293 },
