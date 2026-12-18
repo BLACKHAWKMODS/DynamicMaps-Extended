@@ -1,6 +1,6 @@
 # DynamicMaps Extended
 
-An addon for **DynamicMaps 1.3.1+ on SPT 4.1.x** that adds alternate map artwork, support for backported maps, and custom faction marker colours.
+An addon for **DynamicMaps 1.3.1+ on SPT 4.1.6 and 4.1.7** that adds alternate map artwork, support for backported maps, and custom faction marker colours.
 
 [Download the latest release](https://github.com/black-hawk95/DynamicMaps-Extended/releases/latest) · [Release history](https://github.com/black-hawk95/DynamicMaps-Extended/releases)
 
@@ -86,13 +86,15 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 
 ## Requirements
 
-- **SPT 4.1.x**
+- **SPT 4.1.6 or 4.1.7**
 - [DynamicMaps 1.3.1 or newer](https://github.com/acidphantasm/SPT-DynamicMaps)
 - [MapVariants](https://github.com/LennoxP90/SPT-MapVariants)
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
 
 **Compatibility test:** current upstream DynamicMaps marks the old GUID `com.blackhawk.dynamicmapsextended` as incompatible. The `test/guid-com-blkhawk-dynamicmapsextended` branch uses `com.blkhawk.dynamicmapsextended` to avoid that exact BepInEx metadata check. This is only a coexistence test; it is not upstream approval and does not prove runtime compatibility. Test DynamicMaps and its addons one by one before treating the combination as compatible. See [the compatibility notes](docs/DYNAMICMAPS-1.3.1-COMPATIBILITY.md).
+
+**SPT version support:** this is one shared client build for SPT 4.1.6 and 4.1.7, not separate DLLs. The official 4.1.7 modding notes say its game assembly is the same as 4.1.6; this mod does not use the client APIs called out as changed there. Both versions still need in-game testing with the new DynamicMaps addon integration.
 
 ## Installation and updates
 
