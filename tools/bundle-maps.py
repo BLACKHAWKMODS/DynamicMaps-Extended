@@ -122,7 +122,7 @@ def main():
             for info in base.infolist():
                 if info.is_dir():
                     continue
-                name = info.filename.replace('\\\\', '/')
+                name = info.filename.replace('\\', '/')
                 if name.startswith(PREFIX):
                     relative = name[len(PREFIX):]
                     if relative in additions or '/AssetCache/' in name or relative == 'BUNDLE-README.txt':
