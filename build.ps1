@@ -397,7 +397,8 @@ try {
     Write-Host "Release ZIP: $zip"
     Write-Host "All generated build files are contained under: $artifactsRoot"
     Write-Host 'This is a developer base ZIP, not a complete installation.'
-    Write-Host 'Run tools/bundle-maps.py with a verified prepared plugin folder to produce the complete release ZIP.'
+    Write-Host 'To create the complete ZIP without installing Python, run:'
+    Write-Host ".\tools\bundle-maps.ps1 -SptRoot `"$SptRoot`""
 }
 catch {
     $ExitCode=1
