@@ -11,14 +11,14 @@ function Rel([string]$Path) { return $Path.Replace('/', [IO.Path]::DirectorySepa
 
 try {
     Write-Host '============================================================='
-    Write-Host ' DynamicMaps Extended 2.5.2 - GUID TEST'
+    Write-Host ' DynamicMaps Extended 2.5.2 - GUID TEST - SPT 4.1.6 / 4.1.7'
     Write-Host '============================================================='
     Write-Host ''
     Write-Host 'Build is OFFLINE. It does not download map artwork.'
     Write-Host 'Complete release ZIPs must include prepared map artwork. The DLL never downloads or generates maps.'
     Write-Host ''
 
-    if ([string]::IsNullOrWhiteSpace($SptRoot)) { $SptRoot = Read-Host 'Enter your SPT 4.1.x root folder' }
+    if ([string]::IsNullOrWhiteSpace($SptRoot)) { $SptRoot = Read-Host 'Enter your SPT 4.1.6 or 4.1.7 root folder' }
     if ([string]::IsNullOrWhiteSpace($SptRoot)) { throw 'No SPT folder was provided.' }
     $SptRoot = [IO.Path]::GetFullPath($SptRoot.Trim('"'))
     if (-not (Test-Path -LiteralPath $SptRoot -PathType Container)) { throw "SPT folder does not exist: $SptRoot" }
@@ -379,7 +379,7 @@ try {
     Write-Host 'Validated native DynamicMaps addon packaging for five map definitions.' -ForegroundColor Green
 
     if (-not (Test-Path -LiteralPath $releaseRoot)) { New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null }
-    $zip=Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-GUID-TEST-base.zip'
+    $zip=Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-GUID-TEST-SPT4.1.6-4.1.7-base.zip'
     if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
     Compress-Archive -Path (Join-Path $stageRoot '*') -DestinationPath $zip -Force
 
