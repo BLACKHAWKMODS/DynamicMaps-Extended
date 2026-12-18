@@ -197,7 +197,7 @@ try {
         Select-Object -First 1
     if (-not $dynamicMapsDll) { throw "DynamicMaps.dll was not found under: $pluginsRoot" }
 
-    $pluginsRootFull = [IO.Path]::GetFullPath($pluginsRoot).TrimEnd('\','/')
+    $pluginsRootFull = [IO.Path]::GetFullPath($pluginsRoot).TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar))
     $dynamicMapsRootFull = [IO.Path]::GetFullPath($dynamicMapsDll.Directory.FullName)
     $pluginsPrefix = $pluginsRootFull + [IO.Path]::DirectorySeparatorChar
     if (-not $dynamicMapsRootFull.StartsWith($pluginsPrefix, [StringComparison]::OrdinalIgnoreCase)) {
