@@ -10,7 +10,7 @@ Build the base package with `build.ps1`, then create the complete ZIP using Wind
 
 The script reads prepared artwork from `C:\SPT 4.1\BepInEx\plugins\DynamicMaps-Extended`, leaves the base build untouched, and writes the complete ZIP and SHA-256 file under `artifacts\release`.
 
-The bundler uses metadata from the base ZIP. It verifies the prepared cache's metadata hash, per-layer signature, NVTILES2 index/layout and image dimensions, then checks all ZIP CRCs and writes a SHA-256 sidecar. Source files are read only. ZIP64 is supported; staging files, logs and unrelated cache files are excluded.
+The PowerShell bundler reads metadata from the base build and validates the global readiness marker, all 42 per-layer signatures, each NVTILES2 pack layout/index and all PNG dimensions. It copies the verified files into a separate complete staging folder, mirrors generated previews and tile packs into the native addon folders, creates the ZIP and SHA-256 sidecar, and checks that every expected preview and pack is present in the archive. The source installation and base staging folder are left unchanged.
 
 The base build may defer PNGs that are explicitly listed as generated runtime previews. During complete bundling, each manifest-backed preview referenced by a native DynamicMaps addon MapDef is copied into that addon's map folder, together with its verified sibling `.tiles` pack. Static addon artwork is still required in the base ZIP; only generated manifest previews are deferred.
 
