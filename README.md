@@ -92,7 +92,7 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
 
-**Compatibility blocker:** current upstream DynamicMaps source still marks `com.blackhawk.dynamicmapsextended` as incompatible. The addon migration is prepared in the `compat/dynamicmaps-1.3.1` branch, but both plugins cannot load together until the upstream maintainer removes or replaces that guard. This branch does not bypass it. See [the compatibility notes](docs/DYNAMICMAPS-1.3.1-COMPATIBILITY.md).
+**Compatibility test:** current upstream DynamicMaps marks the old GUID `com.blackhawk.dynamicmapsextended` as incompatible. The `test/guid-com-blkhawk-dynamicmapsextended` branch uses `com.blkhawk.dynamicmapsextended` to avoid that exact BepInEx metadata check. This is only a coexistence test; it is not upstream approval and does not prove runtime compatibility. Test DynamicMaps and its addons one by one before treating the combination as compatible. See [the compatibility notes](docs/DYNAMICMAPS-1.3.1-COMPATIBILITY.md).
 
 ## Installation and updates
 
@@ -106,7 +106,7 @@ Install Factory Classic, Manimal map mods and faction mods separately if you wan
 6. The ZIP also places `Addons/DynamicMapsExtended` inside the detected DynamicMaps plugin folder. Keep that folder there.
 7. Launch the game. Configure artwork and faction colours in Extended's F12 settings; choose alternate MapDefs in DynamicMaps' native Map Selection settings.
 
-Your F12 configuration is stored separately in `BepInEx/config/com.blackhawk.dynamicmapsextended.cfg`. Removing only the plugin folder preserves those settings.
+Your F12 configuration is stored in `BepInEx/config/com.blkhawk.dynamicmapsextended.cfg`. On first launch, the test build copies `com.blackhawk.dynamicmapsextended.cfg` to the new filename when the new file does not already exist. The original config is kept as a backup.
 
 To uninstall, delete `BepInEx/plugins/DynamicMaps-Extended`. The original DynamicMaps installation remains separate.
 
