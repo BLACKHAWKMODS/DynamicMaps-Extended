@@ -135,7 +135,7 @@ namespace DynamicMapsExtended
                 // fall back to DynamicMaps Vanilla. Manimal uses Satellite Ground with Abstract
                 // fallback on upper floors.
                 ["maps/interchange_tarkovdev/layers/interchange-ground_level.svg"] = "Maps/StyleAssets/Interchange_Backport/Satellite/Interchange-Ground.png",
-                ["maps//interchange_backport/abstract/interchange-ground.svg"] = "Maps/StyleAssets/Interchange_Backport/Satellite/Interchange-Ground.png",
+                ["/interchange_backport/abstract/interchange-ground.svg"] = "Maps/StyleAssets/Interchange_Backport/Satellite/Interchange-Ground.png",
 
                 // Labs: current Tarkov.dev Labs v4 is raster/tile artwork.
                 ["maps/labs_tarkovdev/layers/labs_technical_level.svg"] = "Maps/Labs_Backport/Layers/Labs-Technical.png",
@@ -174,9 +174,9 @@ namespace DynamicMapsExtended
                 // reliably in-game. These are offline rasterizations of the verified vector artwork,
                 // with sibling high-resolution .tiles packs. This makes Abstract deterministic while
                 // retaining the correct current Manimal world bounds.
-                ["maps//interchange_backport/abstract/interchange-ground.svg"] = "Maps/Interchange_Backport/AbstractRaster/Interchange-Ground.png",
-                ["maps//interchange_backport/abstract/interchange-first.svg"] = "Maps/Interchange_Backport/AbstractRaster/Interchange-First.png",
-                ["maps//interchange_backport/abstract/interchange-second.svg"] = "Maps/Interchange_Backport/AbstractRaster/Interchange-Second.png",
+                ["/interchange_backport/abstract/interchange-ground.svg"] = "Maps/Interchange_Backport/AbstractRaster/Interchange-Ground.png",
+                ["/interchange_backport/abstract/interchange-first.svg"] = "Maps/Interchange_Backport/AbstractRaster/Interchange-First.png",
+                ["/interchange_backport/abstract/interchange-second.svg"] = "Maps/Interchange_Backport/AbstractRaster/Interchange-Second.png",
 
                 // Streets keeps its meaningful current Tarkov.dev Abstract choice.
                 ["maps/streets_tarkovdata/layers/streetsoftarkov-ground_level.svg"] = "Maps/StyleAssets/Streets/Abstract/Streets-Ground.svg",
@@ -209,9 +209,11 @@ namespace DynamicMapsExtended
             if (PluginDetection.Loaded(Plugin.ManimalInterchangeGuid))
                 BindOverrideIfUseful(config, MapStyleKey.InterchangeManimal, "Interchange (Manimal)");
 
-            // The Labs backport is a separate native DynamicMaps addon choice. These settings
-            // control its artwork only; DynamicMaps owns which MapDef is selected.
+            // DynamicMaps owns the choice between the standard and backported Labs MapDefs.
+            // These controls affect artwork only, not map selection.
             BindOverrideIfUseful(config, MapStyleKey.Labs, "The Lab");
+            if (PluginDetection.Loaded(Plugin.ManimalLabsGuid) && ExtensionAssetAvailability.ManimalLabsReady)
+                BindOverrideIfUseful(config, MapStyleKey.LabsManimal, "The Lab (Manimal)");
 
             BindOverrideIfUseful(config, MapStyleKey.Reserve, "Reserve");
             BindOverrideIfUseful(config, MapStyleKey.Shoreline, "Shoreline");
