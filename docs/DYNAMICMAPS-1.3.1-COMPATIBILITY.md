@@ -7,7 +7,7 @@ DynamicMaps remains the owner of the map system:
 - Map viewer and map-selection UI.
 - MapDef loading, addon discovery and selection preferences.
 - Main map, minimap and peek modes.
-- Floor selection and map-level handling.
+- Floor selection and map-level handling, including the 16 Icebreaker decks defined by its addon MapDef.
 - Player, bot, quest, extract, loot, container, corpse, airdrop, BTR, transit and other dynamic marker providers.
 
 DynamicMaps Extended adds only its own capabilities:
@@ -19,7 +19,7 @@ DynamicMaps Extended adds only its own capabilities:
 - Optional alternative map artwork/geometry supplied as native DynamicMaps addon MapDefs.
 - Faction marker colours and Fika Headless client-side safeguards.
 
-Extended must not create another map loader, map-selection menu, minimap, floor selector or dynamic-marker system.
+Extended must not create another map loader, map-selection menu, minimap, floor selector or dynamic-marker system. The former Icebreaker slider overrides and generic floor guard have been removed; DynamicMaps derives selectable levels from each MapDef's layers.
 
 ## Native addon migration
 
