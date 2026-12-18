@@ -1,6 +1,6 @@
 # DynamicMaps Extended
 
-An addon for **DynamicMaps on SPT 4.1.x** that adds alternate map artwork, support for backported maps, and custom faction marker colours.
+An addon for **DynamicMaps 1.3.1+ on SPT 4.1.x** that adds alternate map artwork, support for backported maps, and custom faction marker colours.
 
 [Download the latest release](https://github.com/black-hawk95/DynamicMaps-Extended/releases/latest) · [Release history](https://github.com/black-hawk95/DynamicMaps-Extended/releases)
 
@@ -43,7 +43,7 @@ If F12 displays an older version after updating, close the game and remove `BepI
 - **Manimal Interchange:** support for the backported layout and its floors.
 - **Manimal Labs / LabsBoiler:** support for the expanded layout, with prepared detail levels to improve clarity while moving and zooming the map.
 - **Icebreaker:** Original Satellite and RE3MR artwork options, aligned deck layers, and a 16-floor selector.
-- **MapVariants integration:** selects the appropriate supported map definition for the active variant.
+- **MapVariants-aware artwork support:** Extended can prepare the correct artwork for supported variants. MapDef selection remains in DynamicMaps' native map-selection settings.
 - Additional artwork for supported standard maps, including Customs, Ground Zero, Factory, Woods, Interchange, The Lab, Reserve, Shoreline, Streets and Labyrinth. Style availability differs by map and floor.
 - Lighthouse uses the available DynamicMaps Vanilla artwork.
 
@@ -69,9 +69,11 @@ Recognised addon bots share a faction colour across soldiers, leaders and follow
 
 ### DynamicMaps integration
 
-DynamicMaps continues to handle live player and bot tracking, friendly-player markers, quest markers, extracts, transits, player trails, automatic floor selection and minimap behaviour. Its visibility settings still apply.
+DynamicMaps owns the map viewer, map-loading and map-selection UI, native addon discovery, main map/minimap/peek modes, floor selection and all dynamic marker providers. Extended does not patch DynamicMaps' map loader or dropdown.
 
-Extended adds its files in a separate plugin folder and does not replace the original DynamicMaps installation. It does not patch Fika networking or replace player synchronisation. The client/UI addon disables itself on Fika Headless.
+Extended supplies its alternate map definitions through DynamicMaps' native `Addons/DynamicMapsExtended` folder. Choose a backport or alternate geometry in DynamicMaps' own **Map Selection** settings. Artwork styles, high-resolution loading, calibration and faction colours remain Extended features.
+
+Extended remains a separate plugin and does not replace the original DynamicMaps installation. It does not patch Fika networking or replace player synchronisation. The client/UI addon disables itself on Fika Headless.
 
 ### Performance and diagnostics
 
@@ -85,10 +87,12 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 ## Requirements
 
 - **SPT 4.1.x**
-- [DynamicMaps](https://github.com/acidphantasm/SPT-DynamicMaps)
+- [DynamicMaps 1.3.1 or newer](https://github.com/acidphantasm/SPT-DynamicMaps)
 - [MapVariants](https://github.com/LennoxP90/SPT-MapVariants)
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
+
+**Compatibility blocker:** current upstream DynamicMaps source still marks `com.blackhawk.dynamicmapsextended` as incompatible. The addon migration is prepared in the `compat/dynamicmaps-1.3.1` branch, but both plugins cannot load together until the upstream maintainer removes or replaces that guard. This branch does not bypass it. See [the compatibility notes](docs/DYNAMICMAPS-1.3.1-COMPATIBILITY.md).
 
 ## Installation and updates
 
@@ -99,7 +103,8 @@ Install Factory Classic, Manimal map mods and faction mods separately if you wan
 3. Download the full `DynamicMaps-Extended-2.5.2-SPT4.1.zip` from Releases, rather than GitHub's automatically generated source-code ZIP.
 4. Extract its `BepInEx` folder into your SPT game folder.
 5. Keep the included `Maps`, `Assets` and `AssetCache` folders alongside `DynamicMaps.Extended.dll`.
-6. Launch the game and configure artwork and faction colours in F12.
+6. The ZIP also places `Addons/DynamicMapsExtended` inside the detected DynamicMaps plugin folder. Keep that folder there.
+7. Launch the game. Configure artwork and faction colours in Extended's F12 settings; choose alternate MapDefs in DynamicMaps' native Map Selection settings.
 
 Your F12 configuration is stored separately in `BepInEx/config/com.blackhawk.dynamicmapsextended.cfg`. Removing only the plugin folder preserves those settings.
 
