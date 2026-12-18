@@ -41,6 +41,8 @@ namespace DynamicMapsExtended
         internal static bool DebugEnabled => DebugLogging != null && DebugLogging.Value;
 
         internal static string ExtensionRoot { get; private set; }
+        // Shared artwork lookup for extension-owned map art; not used for MapDef discovery.
+        internal static string MapsRoot => System.IO.Path.Combine(ExtensionRoot, "Maps");
 
         private Harmony _harmony;
         private bool _disabledForHeadless;
