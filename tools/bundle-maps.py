@@ -89,12 +89,19 @@ def main():
         global_marker = state_root / (manifest['assetSet'] + '.ready')
         if global_marker.read_text(encoding='utf-8-sig').strip().lower() != digest.hexdigest():
             raise ValueError('Global readiness marker does not match the packaged metadata')
+        preview_entries = {
+            entry['preview']['outputPath'].replace('\\', '/').casefold(): entry
+            for entry in manifest['assets'] if entry.get('preview')
+        }
+        preview_sources = {}
+        pack_sources = {}
         for entry in manifest['assets']:
             marker = state_root / (safe_id(entry['id']) + '.ready')
             if marker.read_text(encoding='utf-8-sig').splitlines()[0].strip().lower() != signature(entry, structure):
                 raise ValueError('Stale asset marker: ' + entry['id'])
             pack = checked_path(root / 'AssetCache/Packs', entry['pack']['outputPath'])
             pack_matches(pack, entry['pack'])
+            pack_sources[entry['id']] = pack
             additions['AssetCache/Packs/' + entry['pack']['outputPath']] = pack
             additions['AssetCache/State/' + marker.name] = marker
             for kind in ('preview', 'warm'):
@@ -104,12 +111,90 @@ def main():
                 image = checked_path(root, spec['outputPath'])
                 png_matches(image, spec)
                 additions[spec['outputPath']] = image
+                if kind == 'preview':
+                    preview_sources[spec['outputPath'].replace('\\', '/').casefold()] = image
+
+        # Native DynamicMaps addon MapDefs resolve their ImagePath relative to
+        # Addons/DynamicMapsExtended/<map folder>. Mirror only manifest-backed
+        # generated previews and their verified tile packs next to those images.
+        # This lets the addon use the same async/high-resolution tile pipeline as
+        # the standalone Extended maps without putting generated artwork in Git.
+        addon_additions = {}
+        addon_marker = 'Addons/DynamicMapsExtended/'
+        addon_definition_count = 0
+        addon_preview_count = 0
+        for info in base.infolist():
+            name = info.filename.replace('\\', '/')
+            marker_index = name.find(addon_marker)
+            if not name.startswith('BepInEx/plugins/') or marker_index < 0:
+                continue
+
+            addon_prefix = name[:marker_index + len(addon_marker)]
+            relative_definition = name[len(addon_prefix):]
+            definition_path = PurePosixPath(relative_definition)
+            if (len(definition_path.parts) < 2 or definition_path.is_absolute()
+                    or '..' in definition_path.parts or ':' in relative_definition
+                    or definition_path.suffix.lower() not in ('.json', '.jsonc')):
+                continue
+
+            try:
+                definition = json.loads(base.read(info))
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise ValueError('Invalid staged native addon map definition: ' + name) from error
+
+            addon_definition_count += 1
+            map_folder = definition_path.parts[0]
+            layers = definition.get('Layers') or {}
+            if not isinstance(layers, dict):
+                raise ValueError('Invalid Layers object in native addon map definition: ' + name)
+
+            for layer in layers.values():
+                if not isinstance(layer, dict):
+                    raise ValueError('Invalid layer entry in native addon map definition: ' + name)
+                image_path = str(layer.get('ImagePath') or '').replace('\\', '/')
+                if not image_path or image_path.casefold().startswith('dmroot/'):
+                    continue
+
+                image_relative = PurePosixPath(image_path)
+                if image_relative.is_absolute() or '..' in image_relative.parts or ':' in image_path:
+                    raise ValueError('Unsafe native addon ImagePath in ' + name + ': ' + image_path)
+
+                manifest_path = ('Maps/' + map_folder + '/' + image_relative.as_posix()).casefold()
+                entry = preview_entries.get(manifest_path)
+                if entry is None:
+                    # Static addon artwork is already part of the base ZIP.
+                    continue
+
+                preview = preview_sources.get(manifest_path)
+                pack = pack_sources.get(entry['id'])
+                if preview is None or pack is None:
+                    raise ValueError('Prepared preview or tile pack is missing for native addon layer: ' + manifest_path)
+
+                addon_image_target = (
+                    PurePosixPath(addon_prefix) / map_folder / image_relative
+                ).as_posix()
+                addon_pack_target = PurePosixPath(addon_image_target).with_suffix('.tiles').as_posix()
+                for target, source in ((addon_image_target, preview), (addon_pack_target, pack)):
+                    existing = addon_additions.get(target)
+                    if existing is not None and existing != source:
+                        raise ValueError('Conflicting prepared assets target the same addon path: ' + target)
+                    addon_additions[target] = source
+
+                addon_preview_count += 1
+
+        if addon_definition_count == 0:
+            raise ValueError('The base ZIP contains no staged DynamicMaps native addon definitions.')
+
         additions['AssetCache/State/' + global_marker.name] = global_marker
         snapshots = {key: (path.stat().st_size, path.stat().st_mtime_ns) for key, path in additions.items()}
+        addon_snapshots = {key: (path.stat().st_size, path.stat().st_mtime_ns)
+                           for key, path in addon_additions.items()}
         print(f'PASS: all {len(manifest["assets"])} layers match the runtime readiness checks.', flush=True)
+        print(f'PASS: mirrored {addon_preview_count} prepared addon previews and {addon_preview_count} sibling tile packs across {addon_definition_count} native addon definitions.', flush=True)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         report = ('DynamicMaps Extended 2.5.2 - COMPLETE INSTALLATION\n\n'
                   'Includes the release DLL, all 42 prepared raster layers and native DynamicMaps addon map definitions.\n'
+                  'Prepared addon previews and their high-resolution tile packs are copied beside the native addon map files.\n'
                   'Requires DynamicMaps 1.3.1+, MapVariants and applicable map mods.\n'
                   'Exit SPT and extract into the SPT root, allowing overwrite.\n'
                   'Keep Maps, Assets and AssetCache together with the DLL. Keep Addons/DynamicMapsExtended inside the DynamicMaps plugin folder.\n'
@@ -130,6 +215,11 @@ def main():
                     output.writestr(name, base.read(info))
                     continue
 
+                # Prepared manifest-backed raster files replace any source copies in
+                # the native addon folder; their verified versions are written below.
+                if name in addon_additions:
+                    continue
+
                 # DynamicMaps 1.3.1 loads map definitions from its native Addons folder.
                 # Preserve those packaged addon files alongside the standalone Extended plugin.
                 if name.startswith('BepInEx/plugins/') and '/Addons/DynamicMapsExtended/' in '/' + name:
@@ -141,10 +231,17 @@ def main():
                 output.write(path, PREFIX + relative.replace('\\', '/'))
                 if index % 20 == 0:
                     print(f'Packed {index}/{len(additions)} map files', flush=True)
+            for index, (target, path) in enumerate(addon_additions.items(), 1):
+                output.write(path, target)
+                if index % 20 == 0:
+                    print(f'Packed {index}/{len(addon_additions)} native addon assets', flush=True)
             output.writestr(PREFIX + 'BUNDLE-README.txt', report)
         for key, path in additions.items():
             if snapshots[key] != (path.stat().st_size, path.stat().st_mtime_ns):
                 raise ValueError('Source changed during packaging: ' + str(path))
+        for key, path in addon_additions.items():
+            if addon_snapshots[key] != (path.stat().st_size, path.stat().st_mtime_ns):
+                raise ValueError('Addon source changed during packaging: ' + str(path))
     with zipfile.ZipFile(args.output) as archive:
         bad = archive.testzip()
         if bad:
@@ -152,6 +249,8 @@ def main():
         names = set(archive.namelist())
         if not all(PREFIX + relative.replace('\\', '/') in names for relative in additions):
             raise ValueError('Missing bundled assets')
+        if not set(addon_additions).issubset(names):
+            raise ValueError('Missing prepared native addon artwork or tile packs')
         if any('/Staging/' in name or name.endswith('asset-preparation.log') for name in names):
             raise ValueError('Unexpected staging/log files')
     with args.output.open('rb') as stream:
