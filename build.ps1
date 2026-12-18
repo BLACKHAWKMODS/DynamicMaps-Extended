@@ -345,7 +345,16 @@ try {
                 $relativeImagePath = $imagePath.Substring($sourcePrefix.Length)
                 $stagedImagePath = Join-Path $destinationFolder (Rel $relativeImagePath)
                 if (-not (Test-Path -LiteralPath $stagedImagePath -PathType Leaf)) {
-                    throw "Addon image is missing after staging: $stagedImagePath"
+                    # Runtime preview PNGs are intentionally absent from the source tree.
+                    # The complete-ZIP bundler installs the prepared preview and its .tiles
+                    # pack beside this native addon map definition.
+                    if (-not $runtimePreviewPaths.Contains($imagePath)) {
+                        throw "Addon image is missing after staging: $stagedImagePath"
+                    }
+                    Write-Host "Deferred generated addon preview to complete bundle: $imagePath" -ForegroundColor DarkGray
+                }
+                elseif ((Get-Item -LiteralPath $stagedImagePath).Length -eq 0) {
+                    throw "Addon image is empty after staging: $stagedImagePath"
                 }
                 $layerProperty.Value.ImagePath = $relativeImagePath
             }
