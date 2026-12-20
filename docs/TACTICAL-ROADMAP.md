@@ -7,9 +7,9 @@ The tactical layer is deliberately separate from DynamicMaps' map loader, map se
 ## Implemented in the current development branch
 
 - Local tactical toolbar on the DynamicMaps map view.
-- Manual Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Manual Enemy/PMC, Boss, Scav, Raider, Rogue, Cultist, Sniper Scav, Danger, Attack, Defend, Loot and Rally markers.
 - Configurable quick Danger ping (default **P**) at the cursor while the map is open.
-- Freehand polylines, directional arrows and circular areas.
+- Freehand polylines, directional arrows, circular areas and a Route tool with numbered waypoints.
 - Erase-nearest annotation and clear-current-floor actions.
 - Per-map-definition and per-floor annotation separation.
 - Local JSON persistence under `BepInEx/config/DynamicMapsExtended/TacticalPlans`.
