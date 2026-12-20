@@ -1,0 +1,854 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace DynamicMapsExtended
+{
+    internal static class TacticalSettings
+    {
+        internal static BepInEx.Configuration.ConfigEntry<bool> Enabled { get; private set; }
+
+        internal static void Bind(BepInEx.Configuration.ConfigFile config)
+        {
+            Enabled = config.Bind(
+                "Tactical Map",
+                "EnableTacticalTools",
+                true,
+                "Show the local tactical planning toolbar on the DynamicMaps map. This does not enable multiplayer synchronization.");
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class TacticalMapLoadPatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            var viewType = AccessTools.TypeByName("DynamicMaps.UI.Components.MapView");
+            if (viewType == null)
+                throw new MissingMemberException("DynamicMaps.UI.Components.MapView not found.");
+
+            var method = AccessTools.Method(viewType, "LoadMap");
+            if (method == null)
+                throw new MissingMethodException(viewType.FullName, "LoadMap");
+
+            return method;
+        }
+
+        private static void Postfix(object __instance)
+        {
+            if (!PluginDetection.Loaded(Plugin.FikaHeadlessGuid) && __instance is Component component)
+                TacticalMapLayer.Attach(component);
+        }
+    }
+
+    internal sealed class TacticalMapLayer : MonoBehaviour
+    {
+        private enum Tool
+        {
+            None,
+            Enemy,
+            Boss,
+            Scav,
+            Danger,
+            Attack,
+            Defend,
+            Loot,
+            Rally,
+            Draw,
+            Arrow,
+            Circle,
+            Erase
+        }
+
+        private sealed class ToolbarButton
+        {
+            internal RectTransform Rect;
+            internal Image Background;
+            internal Text Label;
+            internal Action Click;
+            internal Color Normal;
+        }
+
+        private static Sprite _whiteSprite;
+        private static Sprite _circleSprite;
+        private static Font _font;
+
+        private Component _mapView;
+        private RectTransform _mapRect;
+        private RectTransform _viewportRect;
+        private RectTransform _annotationRoot;
+        private RectTransform _toolbarRect;
+        private ScrollRect _scrollRect;
+        private bool _scrollSuppressed;
+        private bool _scrollWasEnabled;
+        private bool _editing;
+        private bool _drawing;
+        private bool _toolbarVisible;
+        private bool _bound;
+        private string _mapId;
+        private int _selectedFloor;
+        private Tool _tool;
+        private Vector2 _drawStart;
+        private readonly List<TacticalPoint> _drawPoints = new List<TacticalPoint>();
+        private readonly List<ToolbarButton> _buttons = new List<ToolbarButton>();
+        private TacticalDocument _document;
+
+        internal static void Attach(Component mapView)
+        {
+            if (mapView == null || !TacticalSettings.Enabled.Value)
+                return;
+
+            var layer = mapView.GetComponent<TacticalMapLayer>();
+            if (layer == null)
+                layer = mapView.gameObject.AddComponent<TacticalMapLayer>();
+
+            layer.Bind(mapView);
+        }
+
+        private void Bind(Component mapView)
+        {
+            _mapView = mapView;
+            _mapRect = mapView.transform as RectTransform;
+            _viewportRect = mapView.transform.parent as RectTransform;
+            _scrollRect = mapView.GetComponentInParent<ScrollRect>();
+
+            var mapId = ResolveMapId(mapView);
+            if (string.IsNullOrEmpty(mapId) || _mapRect == null || _viewportRect == null)
+                return;
+
+            if (_bound && string.Equals(_mapId, mapId, StringComparison.OrdinalIgnoreCase))
+            {
+                UpdateFloor();
+                return;
+            }
+
+            SetScrollSuppressed(false);
+            DestroyOwnedObjects();
+
+            _mapId = mapId;
+            _document = TacticalStore.Load(_mapId);
+            _selectedFloor = ReadSelectedFloor();
+            CreateAnnotationRoot();
+            CreateToolbar();
+            _bound = true;
+            RenderAnnotations();
+
+            Plugin.Log?.LogInfo($"Tactical map ready: {_mapId}; saved annotations={_document.Annotations.Count}. Local planning only; Fika sharing is not enabled yet.");
+        }
+
+        private void Update()
+        {
+            if (!_bound || _mapView == null || _mapRect == null || _viewportRect == null)
+                return;
+
+            var enabled = TacticalSettings.Enabled != null && TacticalSettings.Enabled.Value;
+            if (_toolbarRect != null)
+                _toolbarRect.gameObject.SetActive(enabled);
+            _toolbarVisible = enabled;
+
+            if (!enabled)
+            {
+                SetScrollSuppressed(false);
+                _drawing = false;
+                return;
+            }
+
+            UpdateFloor();
+
+            var overToolbar = IsOverToolbar(Input.mousePosition);
+            SetScrollSuppressed(_editing || overToolbar);
+
+            if (!_viewportRect.gameObject.activeInHierarchy || !_mapView.gameObject.activeInHierarchy)
+            {
+                if (_drawing)
+                    FinishDrawing();
+                return;
+            }
+
+            if (HandleToolbarInput())
+                return;
+
+            if (!_editing || !IsInsideViewport(Input.mousePosition) || IsOverToolbar(Input.mousePosition))
+            {
+                if (_drawing && !Input.GetMouseButton(0))
+                    FinishDrawing();
+                return;
+            }
+
+            HandleMapInput();
+        }
+
+        private void OnDestroy()
+        {
+            SetScrollSuppressed(false);
+            Save();
+            DestroyOwnedObjects();
+        }
+
+        private void CreateAnnotationRoot()
+        {
+            var parent = ResolveMarkerContainer() ?? _mapView.transform;
+            var go = new GameObject("DME Tactical Annotations", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            _annotationRoot = go.GetComponent<RectTransform>();
+            Stretch(_annotationRoot);
+            _annotationRoot.SetAsFirstSibling();
+        }
+
+        private Transform ResolveMarkerContainer()
+        {
+            try
+            {
+                var property = AccessTools.Property(_mapView.GetType(), "MapMarkerContainer");
+                return property?.GetValue(_mapView) as GameObject is GameObject go ? go.transform : null;
+            }
+            catch (Exception e)
+            {
+                Plugin.Debug("Could not resolve DynamicMaps marker container: " + e.Message);
+                return null;
+            }
+        }
+
+        private void CreateToolbar()
+        {
+            if (_viewportRect == null)
+                return;
+
+            var panel = new GameObject("DME Tactical Toolbar", typeof(RectTransform), typeof(Image));
+            panel.transform.SetParent(_viewportRect, false);
+            _toolbarRect = panel.GetComponent<RectTransform>();
+            _toolbarRect.anchorMin = Vector2.one;
+            _toolbarRect.anchorMax = Vector2.one;
+            _toolbarRect.pivot = Vector2.one;
+            _toolbarRect.sizeDelta = new Vector2(540f, 142f);
+            _toolbarRect.anchoredPosition = new Vector2(-10f, -10f);
+
+            var panelImage = panel.GetComponent<Image>();
+            panelImage.sprite = WhiteSprite;
+            panelImage.color = new Color(0.035f, 0.045f, 0.055f, 0.90f);
+            panelImage.raycastTarget = true;
+
+            _buttons.Clear();
+            AddButton("EDIT: OFF", Tool.None, 0, 0, ToggleEditing, new Color(0.16f, 0.18f, 0.21f));
+            AddButton("ENEMY", Tool.Enemy, 1, 0, null, new Color(0.70f, 0.16f, 0.14f));
+            AddButton("BOSS", Tool.Boss, 2, 0, null, new Color(0.66f, 0.42f, 0.10f));
+            AddButton("SCAV", Tool.Scav, 3, 0, null, new Color(0.58f, 0.48f, 0.24f));
+            AddButton("DANGER", Tool.Danger, 4, 0, null, new Color(0.76f, 0.25f, 0.12f));
+
+            AddButton("ATTACK", Tool.Attack, 0, 1, null, new Color(0.58f, 0.18f, 0.16f));
+            AddButton("DEFEND", Tool.Defend, 1, 1, null, new Color(0.14f, 0.36f, 0.60f));
+            AddButton("LOOT", Tool.Loot, 2, 1, null, new Color(0.40f, 0.48f, 0.18f));
+            AddButton("RALLY", Tool.Rally, 3, 1, null, new Color(0.15f, 0.48f, 0.38f));
+            AddButton("DRAW", Tool.Draw, 4, 1, null, new Color(0.12f, 0.42f, 0.52f));
+
+            AddButton("ARROW", Tool.Arrow, 0, 2, null, new Color(0.14f, 0.40f, 0.55f));
+            AddButton("CIRCLE", Tool.Circle, 1, 2, null, new Color(0.14f, 0.40f, 0.55f));
+            AddButton("ERASE", Tool.Erase, 2, 2, null, new Color(0.32f, 0.34f, 0.38f));
+            AddButton("CLEAR FLOOR", Tool.None, 3, 2, ClearFloor, new Color(0.32f, 0.18f, 0.18f));
+            AddButton("CLOSE", Tool.None, 4, 2, () => SetEditing(false), new Color(0.16f, 0.18f, 0.21f));
+
+            UpdateToolbarVisuals();
+        }
+
+        private void AddButton(string label, Tool tool, int column, int row, Action action, Color normal)
+        {
+            var go = new GameObject("DME_Tool_" + label.Replace(' ', '_'), typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(_toolbarRect, false);
+
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.sizeDelta = new Vector2(101f, 36f);
+            rect.anchoredPosition = new Vector2(9f + column * 106f, -8f - row * 43f);
+
+            var background = go.GetComponent<Image>();
+            background.sprite = WhiteSprite;
+            background.color = normal;
+            background.raycastTarget = true;
+
+            var textObject = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            textObject.transform.SetParent(go.transform, false);
+            var textRect = textObject.GetComponent<RectTransform>();
+            Stretch(textRect);
+
+            var text = textObject.GetComponent<Text>();
+            text.font = BuiltinFont;
+            text.fontSize = 13;
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = Color.white;
+            text.text = label;
+            text.raycastTarget = false;
+
+            var button = new ToolbarButton
+            {
+                Rect = rect,
+                Background = background,
+                Label = text,
+                Click = action ?? (() => SelectTool(tool)),
+                Normal = normal
+            };
+            _buttons.Add(button);
+        }
+
+        private void ToggleEditing()
+        {
+            SetEditing(!_editing);
+        }
+
+        private void SetEditing(bool value)
+        {
+            _editing = value;
+            if (!value)
+            {
+                if (_drawing)
+                    FinishDrawing();
+                _tool = Tool.None;
+            }
+            UpdateToolbarVisuals();
+        }
+
+        private void SelectTool(Tool tool)
+        {
+            _editing = true;
+            _tool = tool;
+            UpdateToolbarVisuals();
+        }
+
+        private void UpdateToolbarVisuals()
+        {
+            foreach (var button in _buttons)
+            {
+                var label = button.Label.text;
+                var selected = false;
+
+                if (label.StartsWith("EDIT:", StringComparison.Ordinal))
+                {
+                    button.Label.text = _editing ? "EDIT: ON" : "EDIT: OFF";
+                    selected = _editing;
+                }
+                else if (label == "CLOSE" || label == "CLEAR FLOOR")
+                {
+                    selected = false;
+                }
+                else
+                {
+                    selected = _editing && string.Equals(label, ToolLabel(_tool), StringComparison.Ordinal);
+                }
+
+                button.Background.color = selected
+                    ? Color.Lerp(button.Normal, Color.white, 0.24f)
+                    : button.Normal;
+            }
+        }
+
+        private static string ToolLabel(Tool tool)
+        {
+            switch (tool)
+            {
+                case Tool.Enemy: return "ENEMY";
+                case Tool.Boss: return "BOSS";
+                case Tool.Scav: return "SCAV";
+                case Tool.Danger: return "DANGER";
+                case Tool.Attack: return "ATTACK";
+                case Tool.Defend: return "DEFEND";
+                case Tool.Loot: return "LOOT";
+                case Tool.Rally: return "RALLY";
+                case Tool.Draw: return "DRAW";
+                case Tool.Arrow: return "ARROW";
+                case Tool.Circle: return "CIRCLE";
+                case Tool.Erase: return "ERASE";
+                default: return "";
+            }
+        }
+
+        private bool HandleToolbarInput()
+        {
+            if (!Input.GetMouseButtonDown(0) || _toolbarRect == null || !IsOverToolbar(Input.mousePosition))
+                return false;
+
+            foreach (var button in _buttons)
+            {
+                if (!RectTransformUtility.RectangleContainsScreenPoint(button.Rect, Input.mousePosition, GetEventCamera()))
+                    continue;
+
+                button.Click?.Invoke();
+                return true;
+            }
+
+            return true;
+        }
+
+        private void HandleMapInput()
+        {
+            if (_tool == Tool.None)
+                return;
+
+            if (Input.GetMouseButtonDown(0))
+            {
+                if (!TryGetMapPoint(Input.mousePosition, out var point))
+                    return;
+
+                if (IsMarkerTool(_tool))
+                {
+                    AddMarker(_tool, point);
+                    return;
+                }
+
+                if (_tool == Tool.Erase)
+                {
+                    EraseAt(point);
+                    return;
+                }
+
+                _drawing = true;
+                _drawStart = point;
+                _drawPoints.Clear();
+                _drawPoints.Add(TacticalPoint.FromUnity(point));
+            }
+
+            if (_drawing && _tool == Tool.Draw && Input.GetMouseButton(0))
+            {
+                if (TryGetMapPoint(Input.mousePosition, out var point))
+                {
+                    var previous = _drawPoints[_drawPoints.Count - 1].ToUnity();
+                    if ((point - previous).sqrMagnitude >= 36f)
+                    {
+                        _drawPoints.Add(TacticalPoint.FromUnity(point));
+                        DrawSegment(_annotationRoot, previous, point, ColourForTool(_tool), 7f);
+                    }
+                }
+            }
+
+            if (_drawing && Input.GetMouseButtonUp(0))
+                FinishDrawing();
+        }
+
+        private void FinishDrawing()
+        {
+            if (!_drawing)
+                return;
+
+            _drawing = false;
+            if (_tool == Tool.Arrow || _tool == Tool.Circle)
+            {
+                if (TryGetMapPoint(Input.mousePosition, out var end))
+                    _drawPoints.Add(TacticalPoint.FromUnity(end));
+            }
+
+            var minPoints = _tool == Tool.Draw ? 2 : 2;
+            if (_drawPoints.Count >= minPoints)
+            {
+                var annotation = new TacticalAnnotation
+                {
+                    Kind = _tool.ToString(),
+                    Label = ToolLabel(_tool),
+                    Colour = ColourHex(ColourForTool(_tool)),
+                    Floor = _selectedFloor,
+                    Points = new List<TacticalPoint>(_drawPoints)
+                };
+                _document.Annotations.Add(annotation);
+                Save();
+            }
+
+            _drawPoints.Clear();
+            RenderAnnotations();
+        }
+
+        private void AddMarker(Tool tool, Vector2 point)
+        {
+            var colour = ColourForTool(tool);
+            var annotation = new TacticalAnnotation
+            {
+                Kind = tool.ToString(),
+                Label = ToolLabel(tool),
+                Colour = ColourHex(colour),
+                Floor = _selectedFloor,
+                Points = new List<TacticalPoint> { TacticalPoint.FromUnity(point) }
+            };
+
+            _document.Annotations.Add(annotation);
+            Save();
+            RenderAnnotations();
+        }
+
+        private void EraseAt(Vector2 point)
+        {
+            var zoom = Mathf.Max(0.01f, _mapRect.localScale.x);
+            var maxDistance = 36f / zoom;
+            TacticalAnnotation nearest = null;
+            var best = maxDistance * maxDistance;
+
+            foreach (var annotation in _document.Annotations.Where(a => a.Floor == _selectedFloor))
+            {
+                foreach (var storedPoint in annotation.Points)
+                {
+                    var distance = (storedPoint.ToUnity() - point).sqrMagnitude;
+                    if (distance < best)
+                    {
+                        best = distance;
+                        nearest = annotation;
+                    }
+                }
+            }
+
+            if (nearest == null)
+                return;
+
+            _document.Annotations.Remove(nearest);
+            Save();
+            RenderAnnotations();
+        }
+
+        private void ClearFloor()
+        {
+            _document.Annotations.RemoveAll(a => a.Floor == _selectedFloor);
+            Save();
+            RenderAnnotations();
+        }
+
+        private void UpdateFloor()
+        {
+            var floor = ReadSelectedFloor();
+            if (floor == _selectedFloor)
+                return;
+
+            _selectedFloor = floor;
+            if (_drawing)
+                FinishDrawing();
+            RenderAnnotations();
+        }
+
+        private int ReadSelectedFloor()
+        {
+            try
+            {
+                var property = AccessTools.Property(_mapView.GetType(), "SelectedLevel");
+                var value = property?.GetValue(_mapView);
+                return value is int level ? level : 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static string ResolveMapId(Component mapView)
+        {
+            try
+            {
+                var mapDef = AccessTools.Property(mapView.GetType(), "CurrentMapDef")?.GetValue(mapView);
+                if (mapDef == null)
+                    return null;
+
+                var type = mapDef.GetType();
+                var selectionId = AccessTools.Property(type, "SelectionId")?.GetValue(mapDef) as string;
+                if (!string.IsNullOrWhiteSpace(selectionId))
+                    return selectionId.Trim().Replace('\\', '/');
+
+                var displayName = AccessTools.Property(type, "DisplayName")?.GetValue(mapDef) as string ?? "Unknown Map";
+                var internalNames = AccessTools.Property(type, "MapInternalNames")?.GetValue(mapDef) as IEnumerable<string>;
+                var ids = internalNames == null ? "" : string.Join("|", internalNames);
+                return displayName + "|" + ids;
+            }
+            catch (Exception e)
+            {
+                Plugin.Debug("Could not identify current DynamicMaps definition: " + e.Message);
+                return null;
+            }
+        }
+
+        private void RenderAnnotations()
+        {
+            if (_annotationRoot == null || _document == null)
+                return;
+
+            for (var i = _annotationRoot.childCount - 1; i >= 0; i--)
+                Destroy(_annotationRoot.GetChild(i).gameObject);
+
+            var zoom = Mathf.Max(0.01f, _mapRect.localScale.x);
+            var constantScreenScale = 1f / zoom;
+
+            foreach (var annotation in _document.Annotations.Where(a => a.Floor == _selectedFloor))
+            {
+                if (annotation.Points == null || annotation.Points.Count == 0)
+                    continue;
+
+                var points = annotation.Points.Select(p => p.ToUnity()).ToList();
+                var colour = ParseColour(annotation.Colour, ColourForKind(annotation.Kind));
+
+                switch (annotation.Kind)
+                {
+                    case "Draw":
+                        for (var i = 1; i < points.Count; i++)
+                            DrawSegment(_annotationRoot, points[i - 1], points[i], colour, 7f, constantScreenScale);
+                        break;
+
+                    case "Arrow":
+                        if (points.Count >= 2)
+                            DrawArrow(_annotationRoot, points[0], points[points.Count - 1], colour, constantScreenScale);
+                        break;
+
+                    case "Circle":
+                        if (points.Count >= 2)
+                            DrawCircle(_annotationRoot, points[0], Vector2.Distance(points[0], points[1]), colour, constantScreenScale);
+                        break;
+
+                    default:
+                        CreateMarkerVisual(_annotationRoot, points[0], annotation.Label, colour, constantScreenScale);
+                        break;
+                }
+            }
+        }
+
+        private static void CreateMarkerVisual(Transform parent, Vector2 point, string label, Color colour, float scale)
+        {
+            var go = new GameObject("DME Marker " + label, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = point;
+            rect.sizeDelta = new Vector2(46f, 46f);
+            rect.localScale = Vector3.one * scale;
+
+            var image = go.GetComponent<Image>();
+            image.sprite = CircleSprite;
+            image.color = colour;
+            image.raycastTarget = false;
+
+            var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            textGo.transform.SetParent(go.transform, false);
+            var textRect = textGo.GetComponent<RectTransform>();
+            Stretch(textRect);
+
+            var text = textGo.GetComponent<Text>();
+            text.font = BuiltinFont;
+            text.fontSize = label != null && label.Length > 4 ? 9 : 11;
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = Color.white;
+            text.text = label ?? "";
+            text.raycastTarget = false;
+        }
+
+        private static void DrawArrow(Transform parent, Vector2 start, Vector2 end, Color colour, float scale)
+        {
+            DrawSegment(parent, start, end, colour, 7f, scale);
+            var direction = (end - start).normalized;
+            if (direction.sqrMagnitude < 0.001f)
+                return;
+
+            var headLength = 28f;
+            var left = Quaternion.Euler(0f, 0f, 150f) * direction;
+            var right = Quaternion.Euler(0f, 0f, -150f) * direction;
+            DrawSegment(parent, end, end + left * headLength, colour, 7f, scale);
+            DrawSegment(parent, end, end + right * headLength, colour, 7f, scale);
+        }
+
+        private static void DrawCircle(Transform parent, Vector2 center, float radius, Color colour, float scale)
+        {
+            if (radius < 1f)
+                return;
+
+            const int segments = 40;
+            var previous = center + new Vector2(radius, 0f);
+            for (var i = 1; i <= segments; i++)
+            {
+                var angle = Mathf.PI * 2f * i / segments;
+                var next = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+                DrawSegment(parent, previous, next, colour, 6f, scale);
+                previous = next;
+            }
+        }
+
+        private static void DrawSegment(Transform parent, Vector2 start, Vector2 end, Color colour, float width, float scale = 1f)
+        {
+            var delta = end - start;
+            var length = delta.magnitude;
+            if (length < 0.5f)
+                return;
+
+            var go = new GameObject("DME Line", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = (start + end) * 0.5f;
+            rect.sizeDelta = new Vector2(length, width);
+            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+            rect.localScale = Vector3.one * scale;
+
+            var image = go.GetComponent<Image>();
+            image.sprite = WhiteSprite;
+            image.color = colour;
+            image.raycastTarget = false;
+        }
+
+        private bool TryGetMapPoint(Vector2 screenPoint, out Vector2 mapPoint)
+        {
+            mapPoint = Vector2.zero;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(_viewportRect, screenPoint, GetEventCamera()))
+                return false;
+
+            return RectTransformUtility.ScreenPointToLocalPointInRectangle(_mapRect, screenPoint, GetEventCamera(), out mapPoint);
+        }
+
+        private bool IsInsideViewport(Vector2 screenPoint)
+            => _viewportRect != null &&
+               RectTransformUtility.RectangleContainsScreenPoint(_viewportRect, screenPoint, GetEventCamera());
+
+        private bool IsOverToolbar(Vector2 screenPoint)
+            => _toolbarRect != null && _toolbarRect.gameObject.activeInHierarchy &&
+               RectTransformUtility.RectangleContainsScreenPoint(_toolbarRect, screenPoint, GetEventCamera());
+
+        private Camera GetEventCamera()
+        {
+            var canvas = _viewportRect == null ? null : _viewportRect.GetComponentInParent<Canvas>();
+            if (canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                return null;
+            return canvas.worldCamera;
+        }
+
+        private void SetScrollSuppressed(bool suppress)
+        {
+            if (_scrollRect == null)
+                return;
+
+            if (suppress && !_scrollSuppressed)
+            {
+                _scrollWasEnabled = _scrollRect.enabled;
+                _scrollRect.enabled = false;
+                _scrollSuppressed = true;
+            }
+            else if (!suppress && _scrollSuppressed)
+            {
+                _scrollRect.enabled = _scrollWasEnabled;
+                _scrollSuppressed = false;
+            }
+        }
+
+        private void Save()
+        {
+            if (_document != null)
+                TacticalStore.Save(_document);
+        }
+
+        private void DestroyOwnedObjects()
+        {
+            if (_annotationRoot != null)
+                Destroy(_annotationRoot.gameObject);
+            if (_toolbarRect != null)
+                Destroy(_toolbarRect.gameObject);
+
+            _annotationRoot = null;
+            _toolbarRect = null;
+            _buttons.Clear();
+            _bound = false;
+        }
+
+        private static bool IsMarkerTool(Tool tool)
+            => tool >= Tool.Enemy && tool <= Tool.Rally;
+
+        private static Color ColourForTool(Tool tool)
+        {
+            switch (tool)
+            {
+                case Tool.Enemy: return new Color(0.88f, 0.20f, 0.17f, 0.95f);
+                case Tool.Boss: return new Color(0.95f, 0.61f, 0.12f, 0.98f);
+                case Tool.Scav: return new Color(0.78f, 0.67f, 0.28f, 0.95f);
+                case Tool.Danger: return new Color(0.96f, 0.30f, 0.12f, 0.95f);
+                case Tool.Attack: return new Color(0.88f, 0.25f, 0.20f, 0.95f);
+                case Tool.Defend: return new Color(0.20f, 0.48f, 0.82f, 0.95f);
+                case Tool.Loot: return new Color(0.64f, 0.76f, 0.30f, 0.95f);
+                case Tool.Rally: return new Color(0.16f, 0.76f, 0.56f, 0.95f);
+                default: return new Color(0.12f, 0.78f, 0.90f, 0.95f);
+            }
+        }
+
+        private static Color ColourForKind(string kind)
+        {
+            if (Enum.TryParse(kind, true, out Tool tool))
+                return ColourForTool(tool);
+            return new Color(0.12f, 0.78f, 0.90f, 0.95f);
+        }
+
+        private static string ColourHex(Color colour)
+            => "#" + ColorUtility.ToHtmlStringRGB(colour);
+
+        private static Color ParseColour(string value, Color fallback)
+            => ColorUtility.TryParseHtmlString(value, out var colour) ? colour : fallback;
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        private static Sprite WhiteSprite
+        {
+            get
+            {
+                if (_whiteSprite == null)
+                {
+                    var texture = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+                    texture.SetPixel(0, 0, Color.white);
+                    texture.Apply(false, true);
+                    texture.hideFlags = HideFlags.HideAndDontSave;
+                    _whiteSprite = Sprite.Create(texture, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f));
+                    _whiteSprite.hideFlags = HideFlags.HideAndDontSave;
+                }
+                return _whiteSprite;
+            }
+        }
+
+        private static Sprite CircleSprite
+        {
+            get
+            {
+                if (_circleSprite == null)
+                {
+                    const int size = 64;
+                    var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                    var pixels = new Color32[size * size];
+                    for (var y = 0; y < size; y++)
+                    {
+                        for (var x = 0; x < size; x++)
+                        {
+                            var dx = x - (size - 1) * 0.5f;
+                            var dy = y - (size - 1) * 0.5f;
+                            var inside = dx * dx + dy * dy <= (size * 0.46f) * (size * 0.46f);
+                            pixels[y * size + x] = inside
+                                ? new Color32(255, 255, 255, 255)
+                                : new Color32(255, 255, 255, 0);
+                        }
+                    }
+                    texture.SetPixels32(pixels);
+                    texture.Apply(false, true);
+                    texture.hideFlags = HideFlags.HideAndDontSave;
+                    _circleSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f));
+                    _circleSprite.hideFlags = HideFlags.HideAndDontSave;
+                }
+                return _circleSprite;
+            }
+        }
+
+        private static Font BuiltinFont
+        {
+            get
+            {
+                if (_font == null)
+                    _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                return _font;
+            }
+        }
+    }
+}
