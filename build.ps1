@@ -27,10 +27,14 @@ try {
     $dynamicMapsDll = Get-ChildItem -LiteralPath $pluginsRoot -Filter 'DynamicMaps.dll' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $dynamicMapsDll) { throw 'DynamicMaps.dll was not found under BepInEx\plugins.' }
     $mapVariantsDll = Get-ChildItem -LiteralPath $pluginsRoot -Filter 'MapVariants.Client.dll' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $mapVariantsDll) { throw 'MapVariants.Client.dll was not found under BepInEx\plugins.' }
 
     Write-Host "DynamicMaps: $($dynamicMapsDll.FullName)"
-    Write-Host "MapVariants: $($mapVariantsDll.FullName)"
+    if ($mapVariantsDll) {
+        Write-Host "MapVariants (optional): $($mapVariantsDll.FullName)"
+    }
+    else {
+        Write-Host 'MapVariants not found; building without variant-aware integration.' -ForegroundColor Yellow
+    }
 
     $managedDir = Join-Path $SptRoot 'EscapeFromTarkov_Data\Managed'
     $newtonsoft = Join-Path $managedDir 'Newtonsoft.Json.dll'
