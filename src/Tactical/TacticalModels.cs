@@ -131,6 +131,7 @@ namespace DynamicMapsExtended
     {
         private const int CurrentVersion = 1;
         internal const int MaxAnnotations = 1000;
+        internal const int MaximumSyncPayloadBytes = 24000;
         private const int MaxPointsPerAnnotation = 512;
         private static readonly HashSet<string> AllowedKinds = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -198,7 +199,7 @@ namespace DynamicMapsExtended
                             Annotation = annotation
                         };
                         var json = JsonConvert.SerializeObject(operation);
-                        if (json.Length <= 32768)
+                        if (Encoding.UTF8.GetByteCount(json) <= MaximumSyncPayloadBytes)
                             result.Add(json);
                         if (result.Count >= 2000)
                             return result.ToArray();
