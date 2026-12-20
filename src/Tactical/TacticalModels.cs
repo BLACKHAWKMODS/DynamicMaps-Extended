@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using Newtonsoft.Json;
+
+namespace DynamicMapsExtended
+{
+    [Serializable]
+    internal sealed class TacticalDocument
+    {
+        public int Version { get; set; } = 1;
+        public string MapId { get; set; } = "";
+        public List<TacticalAnnotation> Annotations { get; set; } = new List<TacticalAnnotation>();
+    }
+
+    [Serializable]
+    internal sealed class TacticalAnnotation
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Kind { get; set; } = "Enemy";
+        public string Label { get; set; } = "";
+        public string Colour { get; set; } = "#E74C3C";
+        public int Floor { get; set; }
+        public long CreatedUtcTicks { get; set; } = DateTime.UtcNow.Ticks;
+        public List<TacticalPoint> Points { get; set; } = new List<TacticalPoint>();
+    }
+
+    [Serializable]
+    internal struct TacticalPoint
+    {
+        public float X { get; set; }
+        public float Y { get; set; }
+
+        public TacticalPoint(float x, float y)
+        {
+            X = x;
+            Y = y;
+        }
+
+        public static TacticalPoint FromUnity(UnityEngine.Vector2 value)
+            => new TacticalPoint(value.x, value.y);
+
+        public UnityEngine.Vector2 ToUnity()
+            => new UnityEngine.Vector2(X, Y);
+    }
+
+    internal static class TacticalStore
+    {
+        private const int CurrentVersion = 1;
+        private const int MaxAnnotations = 1000;
+        private const int MaxPointsPerAnnotation = 4096;
+
+        internal static TacticalDocument Load(string mapId)
+        {
+            var empty = new TacticalDocument { MapId = mapId ?? "" };
+            try
+            {
+                var path = GetPath(mapId);
+                if (!File.Exists(path))
+                    return empty;
+
+                var document = JsonConvert.DeserializeObject<TacticalDocument>(File.ReadAllText(path));
+                if (document == null)
+                    return empty;
+
+                document.Version = CurrentVersion;
+                document.MapId = mapId ?? "";
+                document.Annotations = (document.Annotations ?? new List<TacticalAnnotation>())
+                    .Where(IsValid)
+                    .Take(MaxAnnotations)
+                    .ToList();
+
+                return document;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogWarning("Could not load tactical plan. A new empty plan will be used: " + e.Message);
+                return empty;
+            }
+        }
+
+        internal static bool Save(TacticalDocument document)
+        {
+            if (document == null)
+                return false;
+
+            string temporary = null;
+            try
+            {
+                document.Version = CurrentVersion;
+                document.Annotations = (document.Annotations ?? new List<TacticalAnnotation>())
+                    .Where(IsValid)
+                    .Take(MaxAnnotations)
+                    .ToList();
+
+                var path = GetPath(document.MapId);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                temporary = path + ".tmp";
+                File.WriteAllText(temporary, JsonConvert.SerializeObject(document, Formatting.Indented), new UTF8Encoding(false));
+
+                if (File.Exists(path))
+                    File.Delete(path);
+                File.Move(temporary, path);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogWarning("Could not save tactical plan: " + e.Message);
+                return false;
+            }
+            finally
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(temporary) && File.Exists(temporary))
+                        File.Delete(temporary);
+                }
+                catch { }
+            }
+        }
+
+        private static bool IsValid(TacticalAnnotation annotation)
+        {
+            if (annotation == null || string.IsNullOrWhiteSpace(annotation.Id) ||
+                string.IsNullOrWhiteSpace(annotation.Kind) || annotation.Points == null ||
+                annotation.Points.Count == 0 || annotation.Points.Count > MaxPointsPerAnnotation)
+                return false;
+
+            foreach (var point in annotation.Points)
+            {
+                if (float.IsNaN(point.X) || float.IsInfinity(point.X) ||
+                    float.IsNaN(point.Y) || float.IsInfinity(point.Y))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static string GetPath(string mapId)
+        {
+            var root = Path.Combine(BepInEx.Paths.ConfigPath, "DynamicMapsExtended", "TacticalPlans");
+            var bytes = SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(mapId ?? "unknown-map"));
+            var key = BitConverter.ToString(bytes).Replace("-", "").Substring(0, 24).ToLowerInvariant();
+            return Path.Combine(root, key + ".json");
+        }
+    }
+}
