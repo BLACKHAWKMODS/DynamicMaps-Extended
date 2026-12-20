@@ -138,6 +138,11 @@ namespace DynamicMapsExtended
             _bound = true;
             RenderAnnotations();
 
+            // Saved planning annotations are offered to the optional squad transport.
+            // If Fika is absent, the event has no subscribers and local-only mode is unchanged.
+            foreach (var annotation in _document.Annotations)
+                TacticalSyncBridge.PublishUpsert(_mapId, annotation);
+
             Plugin.Log?.LogInfo($"Tactical map ready: {_mapId}; saved annotations={_document.Annotations.Count}. Local planning only; Fika sharing is not enabled yet.");
         }
 
@@ -190,9 +195,24 @@ namespace DynamicMapsExtended
 
         private void OnDestroy()
         {
+            TacticalSyncBridge.RemoteOperation -= OnRemoteOperation;
             SetScrollSuppressed(false);
             Save();
             DestroyOwnedObjects();
+        }
+
+        private void OnEnable()
+        {
+            TacticalSyncBridge.RemoteOperation += OnRemoteOperation;
+        }
+
+        private void OnRemoteOperation(string json)
+        {
+            if (!_bound || _document == null)
+                return;
+
+            _document = TacticalStore.Load(_mapId);
+            RenderAnnotations();
         }
 
         private void CreateAnnotationRoot()
@@ -461,6 +481,7 @@ namespace DynamicMapsExtended
                 };
                 _document.Annotations.Add(annotation);
                 Save();
+                TacticalSyncBridge.PublishUpsert(_mapId, annotation);
             }
 
             _drawPoints.Clear();
@@ -482,6 +503,7 @@ namespace DynamicMapsExtended
 
             _document.Annotations.Add(annotation);
             Save();
+            TacticalSyncBridge.PublishUpsert(_mapId, annotation);
             RenderAnnotations();
         }
 
@@ -525,6 +547,7 @@ namespace DynamicMapsExtended
 
             _document.Annotations.Remove(nearest);
             Save();
+            TacticalSyncBridge.PublishDelete(_mapId, nearest.Id, nearest.Floor);
             RenderAnnotations();
         }
 
@@ -536,6 +559,7 @@ namespace DynamicMapsExtended
 
             _document.Annotations.Remove(last);
             Save();
+            TacticalSyncBridge.PublishDelete(_mapId, last.Id, last.Floor);
             RenderAnnotations();
         }
 
@@ -543,6 +567,7 @@ namespace DynamicMapsExtended
         {
             _document.Annotations.RemoveAll(a => a.Floor == _selectedFloor);
             Save();
+            TacticalSyncBridge.PublishClearFloor(_mapId, _selectedFloor);
             RenderAnnotations();
         }
 
@@ -563,9 +588,16 @@ namespace DynamicMapsExtended
                 return;
 
             var now = DateTime.UtcNow.Ticks;
-            var removed = _document.Annotations.RemoveAll(a => a.ExpiresUtcTicks > 0 && a.ExpiresUtcTicks <= now);
-            if (removed > 0)
+            var expired = _document.Annotations
+                .Where(a => a.ExpiresUtcTicks > 0 && a.ExpiresUtcTicks <= now)
+                .ToList();
+            if (expired.Count > 0)
             {
+                foreach (var annotation in expired)
+                {
+                    _document.Annotations.Remove(annotation);
+                    TacticalSyncBridge.PublishDelete(_mapId, annotation.Id, annotation.Floor);
+                }
                 Save();
                 RenderAnnotations();
             }
