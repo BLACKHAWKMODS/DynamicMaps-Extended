@@ -54,6 +54,7 @@ The relevant map mods must be installed separately. Extended supplies map-displa
 
 - A compact toolbar is available on the DynamicMaps map screen when **F12 → DynamicMaps Extended → Tactical Map → EnableTacticalTools** is enabled.
 - Add manual Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Press **P** by default (configurable in F12) to place a temporary Danger ping at the cursor without entering drawing mode.
 - Draw freehand paths, directional arrows and circular areas directly on the map.
 - Erase individual annotations or clear the current floor.
 - Tactical annotations use DynamicMaps map-local coordinates, so they follow the map when it is panned, zoomed or rotated. Annotations are isolated by DynamicMaps map definition and floor.
