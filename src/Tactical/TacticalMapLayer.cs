@@ -778,7 +778,7 @@ namespace DynamicMapsExtended
         }
 
         private static bool IsMarkerTool(Tool tool)
-            => tool >= Tool.Enemy && tool <= Tool.Rally;
+            => (int)tool >= (int)Tool.Enemy && (int)tool <= (int)Tool.Rally;
 
         private static Color ColourForTool(Tool tool)
         {
