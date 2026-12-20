@@ -85,7 +85,7 @@ namespace DynamicMapsExtended
                 var decidedObj = AccessTools.Property(type, "Decided")?.GetValue(null);
                 var decided = decidedObj is bool b && b;
                 if (!decided)
-                    return new VariantDecision(true, true, false, false, selectedId, selectedOwner);
+                    return new VariantDecision(true, true, false, false, selectedId, selectedOwner, selectedOwnerPropertyAvailable);
 
                 var backportObj = AccessTools.Property(type, "IsBackport")?.GetValue(null);
                 var backport = backportObj is bool isBackport && isBackport;
