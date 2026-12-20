@@ -8,6 +8,7 @@ The tactical layer is deliberately separate from DynamicMaps' map loader, map se
 
 - Local tactical toolbar on the DynamicMaps map view.
 - Manual Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Configurable quick Danger ping (default **P**) at the cursor while the map is open.
 - Freehand polylines, directional arrows and circular areas.
 - Erase-nearest annotation and clear-current-floor actions.
 - Per-map-definition and per-floor annotation separation.
@@ -34,7 +35,7 @@ The Fika transport is **experimental and unverified**. It has been source-review
 
 ### Tactical interaction
 
-- Quick ping and configurable hotkeys.
+- Quick ping outside the open map / HUD compass direction and distance indicators.
 - A radial marker selector instead of requiring the map toolbar for every action.
 - Marker details, notes, player identity and timestamps.
 - Contact state: new, confirmed, lost and cleared.
@@ -71,6 +72,7 @@ The Fika transport is **experimental and unverified**. It has been source-review
 The current branch has not been compiled against the user's SPT installation or tested in-game. Before calling the local tactical layer ready, test:
 
 - Toolbar visibility and input on the Character > Map screen and in-raid map.
+- Quick ping with the default P key and with the key disabled/rebound.
 - Marker placement against known DynamicMaps marker positions.
 - Alignment after pan, zoom, rotation and artwork switching.
 - Floor switching and per-floor isolation.
