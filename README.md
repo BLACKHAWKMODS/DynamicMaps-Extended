@@ -84,7 +84,7 @@ DynamicMaps owns the map viewer, map-loading and map-selection UI, native addon 
 
 Extended supplies its alternate map definitions through DynamicMaps' native `Addons/DynamicMapsExtended` folder. Choose a backport or alternate geometry in DynamicMaps' own **Map Selection** settings. Artwork styles, high-resolution loading, calibration and faction colours remain Extended features.
 
-Extended remains a separate plugin and does not replace the original DynamicMaps installation. It does not patch Fika networking or replace player synchronisation. The client/UI addon disables itself on Fika Headless.
+Extended remains separate from the original DynamicMaps installation. Its optional Fika Sync companion uses Fika's public packet and event API for tactical annotations only; it does not replace or patch Fika's player/gameplay synchronization. The visual DME plugin disables itself on Fika Headless, while the separate Fika Sync companion can run there as the tactical relay endpoint.
 
 ### Performance and diagnostics
 
@@ -100,6 +100,7 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 - **SPT 4.1.6 or 4.1.7**
 - [DynamicMaps 1.3.1 or newer](https://github.com/acidphantasm/SPT-DynamicMaps)
 - [MapVariants](https://github.com/LennoxP90/SPT-MapVariants) — optional; required only for MapVariants-aware map-variant integration.
+- [Fika Core](https://github.com/project-fika/Fika-Plugin) — optional; required only for shared tactical annotations in Fika raids.
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
 
