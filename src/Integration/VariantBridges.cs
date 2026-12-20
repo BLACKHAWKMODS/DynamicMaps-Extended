@@ -10,17 +10,22 @@ namespace DynamicMapsExtended
         internal readonly bool Managed;
         internal readonly bool Decided;
         internal readonly bool IsBackport;
+        internal readonly string SelectedId;
+        internal readonly string SelectedOwner;
 
-        internal VariantDecision(bool apiAvailable, bool managed, bool decided, bool isBackport)
+        internal VariantDecision(bool apiAvailable, bool managed, bool decided, bool isBackport,
+                                 string selectedId = null, string selectedOwner = null)
         {
             ApiAvailable = apiAvailable;
             Managed = managed;
             Decided = decided;
             IsBackport = isBackport;
+            SelectedId = selectedId;
+            SelectedOwner = selectedOwner;
         }
 
         public override string ToString()
-            => $"api={ApiAvailable}, managed={Managed}, decided={Decided}, backport={IsBackport}";
+            => $"api={ApiAvailable}, managed={Managed}, decided={Decided}, backport={IsBackport}, selectedId={SelectedId ?? "<null>"}, selectedOwner={SelectedOwner ?? "<null>"}";
     }
 
     internal static class PluginDetection
@@ -56,10 +61,12 @@ namespace DynamicMapsExtended
 
             try
             {
+                var selectedId = AccessTools.Property(type, "SelectedId")?.GetValue(null) as string;
+                var selectedOwner = AccessTools.Property(type, "SelectedOwner")?.GetValue(null) as string;
                 var isManaged = AccessTools.Method(type, "IsManaged", new[] { typeof(string) });
                 var managed = isManaged != null && (bool)isManaged.Invoke(null, new object[] { locationId });
                 if (!managed)
-                    return new VariantDecision(true, false, false, false);
+                    return new VariantDecision(true, false, false, false, selectedId, selectedOwner);
 
                 var currentLocation = AccessTools.Property(type, "CurrentLocationId")?.GetValue(null) as string;
                 if (string.IsNullOrEmpty(currentLocation) ||
@@ -67,17 +74,17 @@ namespace DynamicMapsExtended
                 {
                     // CurrentVariant is global session state in MapVariants. If the API cannot prove
                     // this decision belongs to THIS raid location, never consume it.
-                    return new VariantDecision(true, true, false, false);
+                    return new VariantDecision(true, true, false, false, selectedId, selectedOwner);
                 }
 
                 var decidedObj = AccessTools.Property(type, "Decided")?.GetValue(null);
                 var decided = decidedObj is bool b && b;
                 if (!decided)
-                    return new VariantDecision(true, true, false, false);
+                    return new VariantDecision(true, true, false, false, selectedId, selectedOwner);
 
                 var backportObj = AccessTools.Property(type, "IsBackport")?.GetValue(null);
                 var backport = backportObj is bool isBackport && isBackport;
-                return new VariantDecision(true, true, true, backport);
+                return new VariantDecision(true, true, true, backport, selectedId, selectedOwner);
             }
             catch (Exception e)
             {
@@ -97,7 +104,9 @@ namespace DynamicMapsExtended
                 var version = AccessTools.Property(type, "ApiVersion")?.GetValue(null) as string ?? "unknown";
                 var location = AccessTools.Property(type, "CurrentLocationId")?.GetValue(null) as string ?? "<null>";
                 var variant = AccessTools.Property(type, "CurrentVariant")?.GetValue(null) as string ?? "<null>";
-                return $"version={version}, location={location}, variant={variant}";
+                var selectedId = AccessTools.Property(type, "SelectedId")?.GetValue(null) as string ?? "<null>";
+                var selectedOwner = AccessTools.Property(type, "SelectedOwner")?.GetValue(null) as string ?? "<null>";
+                return $"version={version}, location={location}, variant={variant}, selectedId={selectedId}, selectedOwner={selectedOwner}";
             }
             catch (Exception e)
             {
