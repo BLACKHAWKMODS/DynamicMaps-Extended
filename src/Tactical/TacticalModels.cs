@@ -118,6 +118,12 @@ namespace DynamicMapsExtended
 
             RemoteOperation?.Invoke(json);
         }
+
+        // Used by the optional Fika host to seed the current session for late joiners.
+        // Only persistent planning annotations are included; temporary contact reports
+        // belong to the raid in which they were created.
+        public static string[] ExportSavedOperations()
+            => TacticalStore.ExportSavedOperations();
     }
 
     internal static class TacticalStore
@@ -155,6 +161,51 @@ namespace DynamicMapsExtended
                 Plugin.Log?.LogWarning("Could not load tactical plan. A new empty plan will be used: " + e.Message);
                 return empty;
             }
+        }
+
+        internal static string[] ExportSavedOperations()
+        {
+            var result = new List<string>();
+            try
+            {
+                var root = Path.Combine(BepInEx.Paths.ConfigPath, "DynamicMapsExtended", "TacticalPlans");
+                if (!Directory.Exists(root))
+                    return result.ToArray();
+
+                foreach (var file in Directory.GetFiles(root, "*.json").Take(100))
+                {
+                    TacticalDocument document;
+                    try { document = JsonConvert.DeserializeObject<TacticalDocument>(File.ReadAllText(file)); }
+                    catch { continue; }
+
+                    if (document == null || string.IsNullOrWhiteSpace(document.MapId))
+                        continue;
+
+                    foreach (var annotation in (document.Annotations ?? new List<TacticalAnnotation>())
+                        .Where(a => IsValid(a) && a.ExpiresUtcTicks == 0))
+                    {
+                        var operation = new TacticalSyncOperation
+                        {
+                            Operation = "upsert",
+                            MapId = document.MapId,
+                            AnnotationId = annotation.Id,
+                            Floor = annotation.Floor,
+                            Annotation = annotation
+                        };
+                        var json = JsonConvert.SerializeObject(operation);
+                        if (json.Length <= 32768)
+                            result.Add(json);
+                        if (result.Count >= 2000)
+                            return result.ToArray();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogWarning("Could not export saved tactical plans for Fika: " + e.Message);
+            }
+
+            return result.ToArray();
         }
 
         internal static bool ApplyRemote(string json)
