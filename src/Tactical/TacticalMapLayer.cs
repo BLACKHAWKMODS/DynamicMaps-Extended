@@ -126,6 +126,9 @@ namespace DynamicMapsExtended
                 return;
             }
 
+            if (_drawing)
+                FinishDrawing();
+            Save();
             SetScrollSuppressed(false);
             DestroyOwnedObjects();
 
@@ -197,6 +200,8 @@ namespace DynamicMapsExtended
         private void OnDestroy()
         {
             TacticalSyncBridge.RemoteOperation -= OnRemoteOperation;
+            if (_drawing)
+                FinishDrawing();
             SetScrollSuppressed(false);
             Save();
             DestroyOwnedObjects();
@@ -343,6 +348,9 @@ namespace DynamicMapsExtended
 
         private void SelectTool(Tool tool)
         {
+            if (_drawing)
+                FinishDrawing();
+
             _editing = true;
             _tool = tool;
             UpdateToolbarVisuals();
