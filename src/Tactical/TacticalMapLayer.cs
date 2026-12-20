@@ -11,6 +11,7 @@ namespace DynamicMapsExtended
     internal static class TacticalSettings
     {
         internal static BepInEx.Configuration.ConfigEntry<bool> Enabled { get; private set; }
+        internal static BepInEx.Configuration.ConfigEntry<KeyCode> QuickPingKey { get; private set; }
 
         internal static void Bind(BepInEx.Configuration.ConfigFile config)
         {
@@ -18,7 +19,13 @@ namespace DynamicMapsExtended
                 "Tactical Map",
                 "EnableTacticalTools",
                 true,
-                "Show the local tactical planning toolbar on the DynamicMaps map. This does not enable multiplayer synchronization.");
+                "Show the tactical planning toolbar on the DynamicMaps map. Shared annotations use the optional DME Fika Sync companion when Fika Core is installed.");
+
+            QuickPingKey = config.Bind(
+                "Tactical Map",
+                "QuickPingKey",
+                KeyCode.P,
+                "When the DynamicMaps map is open, press this key to place a temporary Danger ping at the cursor. Set to None to disable.");
         }
     }
 
