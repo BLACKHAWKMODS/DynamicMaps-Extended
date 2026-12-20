@@ -131,7 +131,11 @@ namespace DynamicMapsExtended
     {
         private const int CurrentVersion = 1;
         private const int MaxAnnotations = 1000;
-        private const int MaxPointsPerAnnotation = 4096;
+        private const int MaxPointsPerAnnotation = 512;
+        private static readonly HashSet<string> AllowedKinds = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Enemy", "Boss", "Scav", "Danger", "Attack", "Defend", "Loot", "Rally", "Draw", "Arrow", "Circle"
+        };
 
         internal static TacticalDocument Load(string mapId)
         {
@@ -221,11 +225,17 @@ namespace DynamicMapsExtended
                     string.IsNullOrWhiteSpace(operation.MapId) || operation.MapId.Length > 1024)
                     return false;
 
+                if (operation.AnnotationId != null && operation.AnnotationId.Length > 64)
+                    return false;
+                if (operation.Floor < -100 || operation.Floor > 100)
+                    return false;
+
                 var document = Load(operation.MapId);
                 switch (operation.Operation)
                 {
                     case "upsert":
-                        if (!IsValid(operation.Annotation) ||
+                        if (!IsValid(operation.Annotation) || operation.Annotation.Floor != operation.Floor ||
+                            !string.Equals(operation.Annotation.Id, operation.AnnotationId, StringComparison.Ordinal) ||
                             operation.Annotation.ExpiresUtcTicks > 0 && operation.Annotation.ExpiresUtcTicks <= DateTime.UtcNow.Ticks)
                             return false;
 
@@ -305,15 +315,22 @@ namespace DynamicMapsExtended
 
         private static bool IsValid(TacticalAnnotation annotation)
         {
-            if (annotation == null || string.IsNullOrWhiteSpace(annotation.Id) ||
-                string.IsNullOrWhiteSpace(annotation.Kind) || annotation.Points == null ||
-                annotation.Points.Count == 0 || annotation.Points.Count > MaxPointsPerAnnotation)
+            if (annotation == null || string.IsNullOrWhiteSpace(annotation.Id) || annotation.Id.Length > 64 ||
+                string.IsNullOrWhiteSpace(annotation.Kind) || !AllowedKinds.Contains(annotation.Kind) ||
+                annotation.Label == null || annotation.Label.Length > 32 ||
+                annotation.Colour == null || annotation.Colour.Length > 16 ||
+                annotation.Floor < -100 || annotation.Floor > 100 ||
+                annotation.Points == null || annotation.Points.Count == 0 ||
+                annotation.Points.Count > MaxPointsPerAnnotation)
+                return false;
+
+            if (!UnityEngine.ColorUtility.TryParseHtmlString(annotation.Colour, out _))
                 return false;
 
             foreach (var point in annotation.Points)
             {
-                if (float.IsNaN(point.X) || float.IsInfinity(point.X) ||
-                    float.IsNaN(point.Y) || float.IsInfinity(point.Y))
+                if (float.IsNaN(point.X) || float.IsInfinity(point.X) || Math.Abs(point.X) > 1000000f ||
+                    float.IsNaN(point.Y) || float.IsInfinity(point.Y) || Math.Abs(point.Y) > 1000000f)
                     return false;
             }
 
