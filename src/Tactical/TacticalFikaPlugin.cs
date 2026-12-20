@@ -449,8 +449,10 @@ namespace DynamicMapsExtended
 
             var writerInt = writerType.GetMethod("Put", new[] { typeof(int) })
                 ?? throw new MissingMethodException(writerType.FullName, "Put(Int32)");
-            var writerString = writerType.GetMethod("Put", new[] { typeof(string) })
-                ?? throw new MissingMethodException(writerType.FullName, "Put(String)");
+            // Fika 2.4.x exposes Put(string value, int maxLength = 0);
+            // optional parameters remain part of the reflection signature.
+            var writerString = writerType.GetMethod("Put", new[] { typeof(string), typeof(int) })
+                ?? throw new MissingMethodException(writerType.FullName, "Put(String, Int32)");
             var readerInt = readerType.GetMethod("GetInt", Type.EmptyTypes)
                 ?? throw new MissingMethodException(readerType.FullName, "GetInt");
             var readerString = readerType.GetMethod("GetString", Type.EmptyTypes)
@@ -480,9 +482,9 @@ namespace DynamicMapsExtended
                 new[] { writerType });
             var writeIl = serialize.GetILGenerator();
             EmitWrite(writeIl, version, writerInt);
-            EmitWrite(writeIl, session, writerString);
-            EmitWrite(writeIl, operation, writerString);
-            EmitWrite(writeIl, payload, writerString);
+            EmitWriteString(writeIl, session, writerString);
+            EmitWriteString(writeIl, operation, writerString);
+            EmitWriteString(writeIl, payload, writerString);
             writeIl.Emit(OpCodes.Ret);
             builder.DefineMethodOverride(serialize, serializeContract);
 
@@ -508,6 +510,15 @@ namespace DynamicMapsExtended
             il.Emit(OpCodes.Ldarg_1);
             il.Emit(OpCodes.Ldarg_0);
             il.Emit(OpCodes.Ldfld, field);
+            il.Emit(OpCodes.Callvirt, writerMethod);
+        }
+
+        private static void EmitWriteString(ILGenerator il, FieldBuilder field, MethodInfo writerMethod)
+        {
+            il.Emit(OpCodes.Ldarg_1);
+            il.Emit(OpCodes.Ldarg_0);
+            il.Emit(OpCodes.Ldfld, field);
+            il.Emit(OpCodes.Ldc_I4_0); // maxLength = 0 means no character limit
             il.Emit(OpCodes.Callvirt, writerMethod);
         }
 
