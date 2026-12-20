@@ -89,8 +89,11 @@ namespace DynamicMapsExtended
         private static Sprite _whiteSprite;
         private static Sprite _circleSprite;
         private static Font _font;
+        private static Type _mapScreenType;
 
         private Component _mapView;
+        private Component _mapScreen;
+        private PropertyInfo _displayModeProperty;
         private RectTransform _mapRect;
         private RectTransform _viewportRect;
         private RectTransform _annotationRoot;
@@ -166,9 +169,10 @@ namespace DynamicMapsExtended
                 return;
 
             var enabled = TacticalSettings.Enabled != null && TacticalSettings.Enabled.Value;
+            var mainMapOpen = IsMainMapMode();
             if (_toolbarRect != null)
-                _toolbarRect.gameObject.SetActive(enabled);
-            if (!enabled)
+                _toolbarRect.gameObject.SetActive(enabled && mainMapOpen);
+            if (!enabled || !mainMapOpen)
             {
                 SetScrollSuppressed(false);
                 if (_drawing)
@@ -423,6 +427,29 @@ namespace DynamicMapsExtended
                 case Tool.Route: return "ROUTE";
                 case Tool.Erase: return "ERASE";
                 default: return "";
+            }
+        }
+
+        private bool IsMainMapMode()
+        {
+            try
+            {
+                _mapScreenType ??= AccessTools.TypeByName("DynamicMaps.UI.ModdedMapScreen");
+                if (_mapScreenType == null || _mapView == null)
+                    return false;
+
+                _mapScreen ??= _mapView.GetComponentInParent(_mapScreenType);
+                if (_mapScreen == null)
+                    return false;
+
+                _displayModeProperty ??= AccessTools.Property(_mapScreen.GetType(), "DisplayMode");
+                var mode = _displayModeProperty?.GetValue(_mapScreen)?.ToString();
+                return string.Equals(mode, "Main", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception e)
+            {
+                Plugin.Debug("Could not read DynamicMaps display mode for tactical UI: " + e.Message);
+                return false;
             }
         }
 
