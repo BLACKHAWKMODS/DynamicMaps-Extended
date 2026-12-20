@@ -111,12 +111,13 @@ namespace DynamicMapsExtended
         }
 
         // Called by the optional Fika transport on the receiving client or host.
-        public static void ReceiveFromNetwork(string json)
+        public static bool ReceiveFromNetwork(string json)
         {
             if (!TacticalStore.ApplyRemote(json))
-                return;
+                return false;
 
             RemoteOperation?.Invoke(json);
+            return true;
         }
 
         // Used by the optional Fika host to seed the current session for late joiners.
