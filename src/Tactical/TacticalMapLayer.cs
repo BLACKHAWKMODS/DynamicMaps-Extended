@@ -152,9 +152,6 @@ namespace DynamicMapsExtended
         private RectTransform _viewportRect;
         private RectTransform _annotationRoot;
         private RectTransform _toolbarRect;
-        private ScrollRect _scrollRect;
-        private bool _scrollSuppressed;
-        private bool _scrollWasEnabled;
         private bool _editing;
         private bool _drawing;
         private bool _bound;
@@ -167,7 +164,8 @@ namespace DynamicMapsExtended
         private TacticalDocument _document;
 
         internal bool SuppressNativeMapDragging
-            => _bound && _editing && TacticalSettings.Enabled != null && TacticalSettings.Enabled.Value && IsMainMapMode();
+            => _bound && TacticalSettings.Enabled != null && TacticalSettings.Enabled.Value &&
+               IsMainMapMode() && (_editing || IsOverToolbar(Input.mousePosition));
 
         internal static void Attach(Component mapView)
         {
@@ -186,7 +184,6 @@ namespace DynamicMapsExtended
             _mapView = mapView;
             _mapRect = mapView.transform as RectTransform;
             _viewportRect = mapView.transform.parent as RectTransform;
-            _scrollRect = mapView.GetComponentInParent<ScrollRect>();
 
             var mapId = ResolveMapId(mapView);
             if (string.IsNullOrEmpty(mapId) || _mapRect == null || _viewportRect == null)
@@ -201,7 +198,6 @@ namespace DynamicMapsExtended
             if (_drawing)
                 FinishDrawing();
             Save();
-            SetScrollSuppressed(false);
             DestroyOwnedObjects();
 
             _mapId = mapId;
@@ -231,7 +227,6 @@ namespace DynamicMapsExtended
                 _toolbarRect.gameObject.SetActive(enabled && mainMapOpen);
             if (!enabled || !mainMapOpen)
             {
-                SetScrollSuppressed(false);
                 if (_drawing)
                     FinishDrawing();
                 return;
@@ -243,9 +238,6 @@ namespace DynamicMapsExtended
                 _nextExpiryCheck = Time.unscaledTime + 1f;
                 PurgeExpiredContacts();
             }
-
-            var overToolbar = IsOverToolbar(Input.mousePosition);
-            SetScrollSuppressed(_editing || overToolbar);
 
             if (!_viewportRect.gameObject.activeInHierarchy || !_mapView.gameObject.activeInHierarchy)
             {
@@ -275,7 +267,6 @@ namespace DynamicMapsExtended
             TacticalSyncBridge.RemoteOperation -= OnRemoteOperation;
             if (_drawing)
                 FinishDrawing();
-            SetScrollSuppressed(false);
             Save();
             DestroyOwnedObjects();
         }
@@ -977,24 +968,6 @@ namespace DynamicMapsExtended
             if (canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay)
                 return null;
             return canvas.worldCamera;
-        }
-
-        private void SetScrollSuppressed(bool suppress)
-        {
-            if (_scrollRect == null)
-                return;
-
-            if (suppress && !_scrollSuppressed)
-            {
-                _scrollWasEnabled = _scrollRect.enabled;
-                _scrollRect.enabled = false;
-                _scrollSuppressed = true;
-            }
-            else if (!suppress && _scrollSuppressed)
-            {
-                _scrollRect.enabled = _scrollWasEnabled;
-                _scrollSuppressed = false;
-            }
         }
 
         private void Save()
