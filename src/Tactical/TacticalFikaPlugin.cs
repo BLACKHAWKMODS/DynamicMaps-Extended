@@ -16,6 +16,7 @@ namespace DynamicMapsExtended
     // The hard dependency prevents it from starting when Fika is not installed.
     [BepInPlugin("com.blkhawk.dynamicmapsextended.fika", "DynamicMaps Extended - Fika Sync", "2.5.2")]
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency("com.blkhawk.dynamicmapsextended", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class TacticalFikaPlugin : BaseUnityPlugin
     {
         private const int ProtocolVersion = 1;
