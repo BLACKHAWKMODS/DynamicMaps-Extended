@@ -19,7 +19,7 @@ namespace DynamicMapsExtended
     public sealed class TacticalFikaPlugin : BaseUnityPlugin
     {
         private const int ProtocolVersion = 1;
-        private const int MaximumPayloadBytes = 24000;
+        private const int MaximumPayloadBytes = TacticalStore.MaximumSyncPayloadBytes;
         private const int MaximumPendingOperations = 500;
 
         private sealed class EventSubscription
