@@ -61,6 +61,10 @@ namespace DynamicMapsExtended
             Boss,
             Scav,
             Danger,
+            Raider,
+            Rogue,
+            Cultist,
+            SniperScav,
             Attack,
             Defend,
             Loot,
@@ -68,6 +72,7 @@ namespace DynamicMapsExtended
             Draw,
             Arrow,
             Circle,
+            Route,
             Erase
         }
 
@@ -264,7 +269,7 @@ namespace DynamicMapsExtended
             _toolbarRect.anchorMin = Vector2.one;
             _toolbarRect.anchorMax = Vector2.one;
             _toolbarRect.pivot = Vector2.one;
-            _toolbarRect.sizeDelta = new Vector2(540f, 142f);
+            _toolbarRect.sizeDelta = new Vector2(540f, 185f);
             _toolbarRect.anchoredPosition = new Vector2(-10f, -10f);
 
             var panelImage = panel.GetComponent<Image>();
@@ -279,17 +284,23 @@ namespace DynamicMapsExtended
             AddButton("SCAV", Tool.Scav, 3, 0, null, new Color(0.58f, 0.48f, 0.24f));
             AddButton("DANGER", Tool.Danger, 4, 0, null, new Color(0.76f, 0.25f, 0.12f));
 
-            AddButton("ATTACK", Tool.Attack, 0, 1, null, new Color(0.58f, 0.18f, 0.16f));
-            AddButton("DEFEND", Tool.Defend, 1, 1, null, new Color(0.14f, 0.36f, 0.60f));
-            AddButton("LOOT", Tool.Loot, 2, 1, null, new Color(0.40f, 0.48f, 0.18f));
-            AddButton("RALLY", Tool.Rally, 3, 1, null, new Color(0.15f, 0.48f, 0.38f));
-            AddButton("DRAW", Tool.Draw, 4, 1, null, new Color(0.12f, 0.42f, 0.52f));
+            AddButton("RAIDER", Tool.Raider, 0, 1, null, new Color(0.62f, 0.19f, 0.18f));
+            AddButton("ROGUE", Tool.Rogue, 1, 1, null, new Color(0.40f, 0.28f, 0.65f));
+            AddButton("CULTIST", Tool.Cultist, 2, 1, null, new Color(0.48f, 0.38f, 0.22f));
+            AddButton("SNIPER", Tool.SniperScav, 3, 1, null, new Color(0.72f, 0.58f, 0.22f));
+            AddButton("ATTACK", Tool.Attack, 4, 1, null, new Color(0.58f, 0.18f, 0.16f));
 
-            AddButton("ARROW", Tool.Arrow, 0, 2, null, new Color(0.14f, 0.40f, 0.55f));
-            AddButton("CIRCLE", Tool.Circle, 1, 2, null, new Color(0.14f, 0.40f, 0.55f));
-            AddButton("ERASE", Tool.Erase, 2, 2, null, new Color(0.32f, 0.34f, 0.38f));
-            AddButton("UNDO", Tool.None, 3, 2, UndoLast, new Color(0.20f, 0.30f, 0.35f));
-            AddButton("CLEAR FLOOR", Tool.None, 4, 2, ClearFloor, new Color(0.32f, 0.18f, 0.18f));
+            AddButton("DEFEND", Tool.Defend, 0, 2, null, new Color(0.14f, 0.36f, 0.60f));
+            AddButton("LOOT", Tool.Loot, 1, 2, null, new Color(0.40f, 0.48f, 0.18f));
+            AddButton("RALLY", Tool.Rally, 2, 2, null, new Color(0.15f, 0.48f, 0.38f));
+            AddButton("DRAW", Tool.Draw, 3, 2, null, new Color(0.12f, 0.42f, 0.52f));
+            AddButton("ARROW", Tool.Arrow, 4, 2, null, new Color(0.14f, 0.40f, 0.55f));
+
+            AddButton("CIRCLE", Tool.Circle, 0, 3, null, new Color(0.14f, 0.40f, 0.55f));
+            AddButton("ROUTE", Tool.Route, 1, 3, null, new Color(0.12f, 0.48f, 0.56f));
+            AddButton("ERASE", Tool.Erase, 2, 3, null, new Color(0.32f, 0.34f, 0.38f));
+            AddButton("UNDO", Tool.None, 3, 3, UndoLast, new Color(0.20f, 0.30f, 0.35f));
+            AddButton("CLEAR FLOOR", Tool.None, 4, 3, ClearFloor, new Color(0.32f, 0.18f, 0.18f));
 
             UpdateToolbarVisuals();
         }
@@ -398,6 +409,10 @@ namespace DynamicMapsExtended
                 case Tool.Boss: return "BOSS";
                 case Tool.Scav: return "SCAV";
                 case Tool.Danger: return "DANGER";
+                case Tool.Raider: return "RAIDER";
+                case Tool.Rogue: return "ROGUE";
+                case Tool.Cultist: return "CULTIST";
+                case Tool.SniperScav: return "SNIPER";
                 case Tool.Attack: return "ATTACK";
                 case Tool.Defend: return "DEFEND";
                 case Tool.Loot: return "LOOT";
@@ -405,6 +420,7 @@ namespace DynamicMapsExtended
                 case Tool.Draw: return "DRAW";
                 case Tool.Arrow: return "ARROW";
                 case Tool.Circle: return "CIRCLE";
+                case Tool.Route: return "ROUTE";
                 case Tool.Erase: return "ERASE";
                 default: return "";
             }
@@ -470,7 +486,7 @@ namespace DynamicMapsExtended
                 _drawPoints.Add(TacticalPoint.FromUnity(point));
             }
 
-            if (_drawing && _tool == Tool.Draw && Input.GetMouseButton(0))
+            if (_drawing && (_tool == Tool.Draw || _tool == Tool.Route) && Input.GetMouseButton(0))
             {
                 if (TryGetMapPoint(Input.mousePosition, out var point))
                 {
@@ -651,7 +667,8 @@ namespace DynamicMapsExtended
         }
 
         private static bool IsTemporaryContact(Tool tool)
-            => tool == Tool.Enemy || tool == Tool.Boss || tool == Tool.Scav || tool == Tool.Danger;
+            => tool == Tool.Enemy || tool == Tool.Boss || tool == Tool.Scav || tool == Tool.Danger ||
+               tool == Tool.Raider || tool == Tool.Rogue || tool == Tool.Cultist || tool == Tool.SniperScav;
 
         private void UpdateFloor()
         {
@@ -733,6 +750,13 @@ namespace DynamicMapsExtended
                     case "Arrow":
                         if (points.Count >= 2)
                             DrawArrow(_annotationRoot, points[0], points[points.Count - 1], colour, constantScreenScale);
+                        break;
+
+                    case "Route":
+                        for (var i = 1; i < points.Count; i++)
+                            DrawSegment(_annotationRoot, points[i - 1], points[i], colour, 5f, constantScreenScale);
+                        for (var i = 0; i < points.Count; i++)
+                            CreateMarkerVisual(_annotationRoot, points[i], (i + 1).ToString(), colour, constantScreenScale);
                         break;
 
                     case "Circle":
@@ -904,10 +928,15 @@ namespace DynamicMapsExtended
                 case Tool.Boss: return new Color(0.95f, 0.61f, 0.12f, 0.98f);
                 case Tool.Scav: return new Color(0.78f, 0.67f, 0.28f, 0.95f);
                 case Tool.Danger: return new Color(0.96f, 0.30f, 0.12f, 0.95f);
+                case Tool.Raider: return new Color(0.72f, 0.18f, 0.18f, 0.95f);
+                case Tool.Rogue: return new Color(0.52f, 0.36f, 0.78f, 0.95f);
+                case Tool.Cultist: return new Color(0.58f, 0.45f, 0.28f, 0.95f);
+                case Tool.SniperScav: return new Color(0.84f, 0.66f, 0.24f, 0.95f);
                 case Tool.Attack: return new Color(0.88f, 0.25f, 0.20f, 0.95f);
                 case Tool.Defend: return new Color(0.20f, 0.48f, 0.82f, 0.95f);
                 case Tool.Loot: return new Color(0.64f, 0.76f, 0.30f, 0.95f);
                 case Tool.Rally: return new Color(0.16f, 0.76f, 0.56f, 0.95f);
+                case Tool.Route: return new Color(0.12f, 0.78f, 0.90f, 0.95f);
                 default: return new Color(0.12f, 0.78f, 0.90f, 0.95f);
             }
         }
