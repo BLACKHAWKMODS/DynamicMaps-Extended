@@ -25,6 +25,7 @@ namespace DynamicMapsExtended
         public string Colour { get; set; } = "#E74C3C";
         public int Floor { get; set; }
         public long CreatedUtcTicks { get; set; } = DateTime.UtcNow.Ticks;
+        public long ExpiresUtcTicks { get; set; }
         public List<TacticalPoint> Points { get; set; } = new List<TacticalPoint>();
     }
 
@@ -68,8 +69,10 @@ namespace DynamicMapsExtended
 
                 document.Version = CurrentVersion;
                 document.MapId = mapId ?? "";
+                var now = DateTime.UtcNow.Ticks;
                 document.Annotations = (document.Annotations ?? new List<TacticalAnnotation>())
                     .Where(IsValid)
+                    .Where(a => a.ExpiresUtcTicks <= 0 || a.ExpiresUtcTicks > now)
                     .Take(MaxAnnotations)
                     .ToList();
 
