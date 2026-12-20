@@ -140,7 +140,7 @@ namespace DynamicMapsExtended
 
             // Saved planning annotations are offered to the optional squad transport.
             // If Fika is absent, the event has no subscribers and local-only mode is unchanged.
-            foreach (var annotation in _document.Annotations)
+            foreach (var annotation in _document.Annotations.Where(a => a.ExpiresUtcTicks == 0))
                 TacticalSyncBridge.PublishUpsert(_mapId, annotation);
 
             Plugin.Log?.LogInfo($"Tactical map ready: {_mapId}; saved annotations={_document.Annotations.Count}. Local planning only; Fika sharing is not enabled yet.");
