@@ -73,6 +73,7 @@ namespace DynamicMapsExtended
             internal Color Normal;
         }
 
+        private const int MaxDrawingPoints = 512;
         private static Sprite _whiteSprite;
         private static Sprite _circleSprite;
         private static Font _font;
@@ -87,13 +88,11 @@ namespace DynamicMapsExtended
         private bool _scrollWasEnabled;
         private bool _editing;
         private bool _drawing;
-        private bool _toolbarVisible;
         private bool _bound;
         private float _nextExpiryCheck;
         private string _mapId;
         private int _selectedFloor;
         private Tool _tool;
-        private Vector2 _drawStart;
         private readonly List<TacticalPoint> _drawPoints = new List<TacticalPoint>();
         private readonly List<ToolbarButton> _buttons = new List<ToolbarButton>();
         private TacticalDocument _document;
@@ -154,8 +153,6 @@ namespace DynamicMapsExtended
             var enabled = TacticalSettings.Enabled != null && TacticalSettings.Enabled.Value;
             if (_toolbarRect != null)
                 _toolbarRect.gameObject.SetActive(enabled);
-            _toolbarVisible = enabled;
-
             if (!enabled)
             {
                 SetScrollSuppressed(false);
@@ -434,7 +431,6 @@ namespace DynamicMapsExtended
                 }
 
                 _drawing = true;
-                _drawStart = point;
                 _drawPoints.Clear();
                 _drawPoints.Add(TacticalPoint.FromUnity(point));
             }
@@ -444,7 +440,7 @@ namespace DynamicMapsExtended
                 if (TryGetMapPoint(Input.mousePosition, out var point))
                 {
                     var previous = _drawPoints[_drawPoints.Count - 1].ToUnity();
-                    if ((point - previous).sqrMagnitude >= 36f)
+                    if ((point - previous).sqrMagnitude >= 36f && _drawPoints.Count < MaxDrawingPoints)
                     {
                         _drawPoints.Add(TacticalPoint.FromUnity(point));
                         DrawSegment(_annotationRoot, previous, point, ColourForTool(_tool), 7f);
@@ -462,9 +458,11 @@ namespace DynamicMapsExtended
                 return;
 
             _drawing = false;
-            if (_tool == Tool.Arrow || _tool == Tool.Circle)
+            if (TryGetMapPoint(Input.mousePosition, out var end))
             {
-                if (TryGetMapPoint(Input.mousePosition, out var end))
+                var appendEnd = _drawPoints.Count < MaxDrawingPoints &&
+                                (_drawPoints.Count == 0 || (end - _drawPoints[_drawPoints.Count - 1].ToUnity()).sqrMagnitude >= 1f);
+                if (appendEnd)
                     _drawPoints.Add(TacticalPoint.FromUnity(end));
             }
 
