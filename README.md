@@ -53,14 +53,14 @@ The relevant map mods must be installed separately. Extended supplies map-displa
 ### Tactical map planning
 
 - A compact toolbar is available on the DynamicMaps map screen when **F12 → DynamicMaps Extended → Tactical Map → EnableTacticalTools** is enabled.
-- Add manual Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Add manual Enemy/PMC, Boss, Scav, Raider, Rogue, Cultist, Sniper Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Draw a **Route** with numbered waypoints, or use freehand paths, directional arrows and circular areas.
 - Press **P** by default (configurable in F12) to place a temporary Danger ping at the cursor without entering drawing mode.
-- Draw freehand paths, directional arrows and circular areas directly on the map.
-- Erase individual annotations or clear the current floor.
+- Erase individual annotations, undo the last change or clear the current floor.
 - Tactical annotations use DynamicMaps map-local coordinates, so they follow the map when it is panned, zoomed or rotated. Annotations are isolated by DynamicMaps map definition and floor.
 - Planning annotations are saved locally under the BepInEx configuration folder. Enemy, Boss, Scav and Danger reports expire after 30 minutes to prevent stale contact reports from carrying into later sessions.
 - An optional Fika Sync companion plugin relays tactical annotations through the raid host and sends saved planning annotations to late joiners. This transport is experimental and still needs a successful build and multi-client raid test.
-- Quick-ping HUD/compass indicators, a radial marker wheel, marker notes/status, route presets and pre-raid plan management are not implemented yet.
+- Quick-ping HUD/compass indicators, a radial marker wheel, marker notes/status, route editing/presets and pre-raid plan management are not implemented yet.
 
 ### Faction marker colours
 
