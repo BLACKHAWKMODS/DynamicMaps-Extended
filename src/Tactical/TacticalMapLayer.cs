@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DynamicMapsExtended
@@ -52,6 +53,59 @@ namespace DynamicMapsExtended
         }
     }
 
+
+    [HarmonyPatch]
+    internal static class TacticalMapDragGuard
+    {
+        private static MethodBase TargetMethod()
+        {
+            var type = AccessTools.TypeByName("DynamicMaps.UI.Components.MapScrollRect");
+            if (type == null)
+                throw new MissingMemberException("DynamicMaps.UI.Components.MapScrollRect not found.");
+
+            var method = AccessTools.Method(type, "OnBeginDrag", new[] { typeof(PointerEventData) });
+            if (method == null)
+                throw new MissingMethodException(type.FullName, "OnBeginDrag");
+            return method;
+        }
+
+        private static bool Prefix(Component __instance)
+            => !ShouldBlockDrag(__instance);
+
+        private static bool ShouldBlockDrag(Component scrollRect)
+        {
+            if (scrollRect == null)
+                return false;
+
+            var tacticalLayer = scrollRect.GetComponentInChildren<TacticalMapLayer>(true);
+            return tacticalLayer != null && tacticalLayer.SuppressNativeMapDragging;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class TacticalMapDragUpdateGuard
+    {
+        private static MethodBase TargetMethod()
+        {
+            var type = AccessTools.TypeByName("DynamicMaps.UI.Components.MapScrollRect");
+            if (type == null)
+                throw new MissingMemberException("DynamicMaps.UI.Components.MapScrollRect not found.");
+
+            var method = AccessTools.Method(type, "OnDrag", new[] { typeof(PointerEventData) });
+            if (method == null)
+                throw new MissingMethodException(type.FullName, "OnDrag");
+            return method;
+        }
+
+        private static bool Prefix(Component __instance)
+        {
+            if (__instance == null)
+                return true;
+
+            var tacticalLayer = __instance.GetComponentInChildren<TacticalMapLayer>(true);
+            return tacticalLayer == null || !tacticalLayer.SuppressNativeMapDragging;
+        }
+    }
     internal sealed class TacticalMapLayer : MonoBehaviour
     {
         private enum Tool
@@ -111,6 +165,9 @@ namespace DynamicMapsExtended
         private readonly List<TacticalPoint> _drawPoints = new List<TacticalPoint>();
         private readonly List<ToolbarButton> _buttons = new List<ToolbarButton>();
         private TacticalDocument _document;
+
+        internal bool SuppressNativeMapDragging
+            => _bound && _editing && TacticalSettings.Enabled != null && TacticalSettings.Enabled.Value && IsMainMapMode();
 
         internal static void Attach(Component mapView)
         {
