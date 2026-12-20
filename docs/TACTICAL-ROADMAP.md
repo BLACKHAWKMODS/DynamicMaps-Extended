@@ -25,7 +25,7 @@ The Fika transport is **experimental and unverified**. It has been source-review
 
 1. DynamicMaps remains the owner of the map viewer, map definitions, map selection, floor selection, automatic markers, minimap and map input outside tactical edit mode.
 2. DME annotations are stored as map-local coordinates, never as screen pixels.
-3. A saved annotation is scoped to the DynamicMaps map-definition selection ID and floor. Different map definitions do not share tactical plans accidentally.
+3. A saved annotation is scoped to the DynamicMaps map-definition selection ID and floor. When MapVariants exposes its API 3.3 `SelectedId`, the owner:variant identity is included as well, so different gameplay-world versions do not share plans accidentally. On older APIs or without MapVariants, DME uses the map-definition identity alone.
 4. Artwork style is independent of the actual map definition and MapVariants gameplay version.
 5. MapVariants is optional. When available, its API may provide variant identity for further compatibility matching, but it is not required for DME's core features.
 6. Contact markers are reports from players, not automatic enemy detection or live enemy tracking.
