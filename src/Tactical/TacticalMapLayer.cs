@@ -178,6 +178,9 @@ namespace DynamicMapsExtended
                 return;
             }
 
+            if (HandleQuickPingInput())
+                return;
+
             if (HandleToolbarInput())
                 return;
 
@@ -390,6 +393,22 @@ namespace DynamicMapsExtended
                 case Tool.Erase: return "ERASE";
                 default: return "";
             }
+        }
+
+        private bool HandleQuickPingInput()
+        {
+            var key = TacticalSettings.QuickPingKey == null ? KeyCode.None : TacticalSettings.QuickPingKey.Value;
+            if (key == KeyCode.None || !Input.GetKeyDown(key) ||
+                !IsInsideViewport(Input.mousePosition) || IsOverToolbar(Input.mousePosition))
+                return false;
+
+            if (TryGetMapPoint(Input.mousePosition, out var point))
+            {
+                AddMarker(Tool.Danger, point);
+                return true;
+            }
+
+            return false;
         }
 
         private bool HandleToolbarInput()
