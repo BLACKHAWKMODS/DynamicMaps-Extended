@@ -12,9 +12,11 @@ namespace DynamicMapsExtended
         internal readonly bool IsBackport;
         internal readonly string SelectedId;
         internal readonly string SelectedOwner;
+        internal readonly bool SelectedOwnerPropertyAvailable;
 
         internal VariantDecision(bool apiAvailable, bool managed, bool decided, bool isBackport,
-                                 string selectedId = null, string selectedOwner = null)
+                                 string selectedId = null, string selectedOwner = null,
+                                 bool selectedOwnerPropertyAvailable = false)
         {
             ApiAvailable = apiAvailable;
             Managed = managed;
@@ -22,10 +24,11 @@ namespace DynamicMapsExtended
             IsBackport = isBackport;
             SelectedId = selectedId;
             SelectedOwner = selectedOwner;
+            SelectedOwnerPropertyAvailable = selectedOwnerPropertyAvailable;
         }
 
         public override string ToString()
-            => $"api={ApiAvailable}, managed={Managed}, decided={Decided}, backport={IsBackport}, selectedId={SelectedId ?? "<null>"}, selectedOwner={SelectedOwner ?? "<null>"}";
+            => $"api={ApiAvailable}, managed={Managed}, decided={Decided}, backport={IsBackport}, selectedId={SelectedId ?? "<null>"}, selectedOwner={SelectedOwner ?? "<null>"}, selectedOwnerApi={SelectedOwnerPropertyAvailable}";
     }
 
     internal static class PluginDetection
@@ -62,11 +65,13 @@ namespace DynamicMapsExtended
             try
             {
                 var selectedId = AccessTools.Property(type, "SelectedId")?.GetValue(null) as string;
-                var selectedOwner = AccessTools.Property(type, "SelectedOwner")?.GetValue(null) as string;
+                var selectedOwnerProperty = AccessTools.Property(type, "SelectedOwner");
+                var selectedOwner = selectedOwnerProperty?.GetValue(null) as string;
+                var selectedOwnerPropertyAvailable = selectedOwnerProperty != null;
                 var isManaged = AccessTools.Method(type, "IsManaged", new[] { typeof(string) });
                 var managed = isManaged != null && (bool)isManaged.Invoke(null, new object[] { locationId });
                 if (!managed)
-                    return new VariantDecision(true, false, false, false, selectedId, selectedOwner);
+                    return new VariantDecision(true, false, false, false, selectedId, selectedOwner, selectedOwnerPropertyAvailable);
 
                 var currentLocation = AccessTools.Property(type, "CurrentLocationId")?.GetValue(null) as string;
                 if (string.IsNullOrEmpty(currentLocation) ||
@@ -74,7 +79,7 @@ namespace DynamicMapsExtended
                 {
                     // CurrentVariant is global session state in MapVariants. If the API cannot prove
                     // this decision belongs to THIS raid location, never consume it.
-                    return new VariantDecision(true, true, false, false, selectedId, selectedOwner);
+                    return new VariantDecision(true, true, false, false, selectedId, selectedOwner, selectedOwnerPropertyAvailable);
                 }
 
                 var decidedObj = AccessTools.Property(type, "Decided")?.GetValue(null);
@@ -84,7 +89,7 @@ namespace DynamicMapsExtended
 
                 var backportObj = AccessTools.Property(type, "IsBackport")?.GetValue(null);
                 var backport = backportObj is bool isBackport && isBackport;
-                return new VariantDecision(true, true, true, backport, selectedId, selectedOwner);
+                return new VariantDecision(true, true, true, backport, selectedId, selectedOwner, selectedOwnerPropertyAvailable);
             }
             catch (Exception e)
             {
@@ -105,8 +110,9 @@ namespace DynamicMapsExtended
                 var location = AccessTools.Property(type, "CurrentLocationId")?.GetValue(null) as string ?? "<null>";
                 var variant = AccessTools.Property(type, "CurrentVariant")?.GetValue(null) as string ?? "<null>";
                 var selectedId = AccessTools.Property(type, "SelectedId")?.GetValue(null) as string ?? "<null>";
-                var selectedOwner = AccessTools.Property(type, "SelectedOwner")?.GetValue(null) as string ?? "<null>";
-                return $"version={version}, location={location}, variant={variant}, selectedId={selectedId}, selectedOwner={selectedOwner}";
+                var selectedOwnerProperty = AccessTools.Property(type, "SelectedOwner");
+                var selectedOwner = selectedOwnerProperty?.GetValue(null) as string ?? "<null>";
+                return $"version={version}, location={location}, variant={variant}, selectedId={selectedId}, selectedOwner={selectedOwner}, selectedOwnerApi={selectedOwnerProperty != null}";
             }
             catch (Exception e)
             {
