@@ -15,8 +15,10 @@ The tactical layer is deliberately separate from DynamicMaps' map loader, map se
 - Enemy, Boss, Scav and Danger contact reports expire after 30 minutes.
 - The artwork preference for a fresh configuration now defaults to DynamicMaps Vanilla. Existing player preferences remain in their config file.
 - MapVariants is a soft/optional dependency. Without it, DME continues to work with ordinary DynamicMaps maps and artwork.
+- An optional companion plugin in the same assembly activates only when Fika Core is installed. It registers a custom serializable packet on both FikaServer and FikaClient, uses the host to validate/apply/relay client operations, sends saved planning annotations to newly connected peers, and runs on a headless host without loading the visual map UI.
+- Fika packet payloads are size-limited; drawing points, labels, colours, map IDs and floor values are validated before applying remote operations.
 
-This first implementation is **local-only**. The toolbar and annotation model do not yet synchronize between Fika players.
+The Fika transport is **experimental and unverified**. It has been source-reviewed against Fika 2.4.3 and 2.4.7 public APIs, but this branch has not yet been compiled against the user's SPT installation or tested in a two-client raid. Do not treat it as release-ready until that test passes.
 
 ## Design rules
 
@@ -26,7 +28,7 @@ This first implementation is **local-only**. The toolbar and annotation model do
 4. Artwork style is independent of the actual map definition and MapVariants gameplay version.
 5. MapVariants is optional. When available, its API may provide variant identity for further compatibility matching, but it is not required for DME's core features.
 6. Contact markers are reports from players, not automatic enemy detection or live enemy tracking.
-7. Fika synchronization must use Fika's supported packet/event API and must work on both client and host/headless server. Do not treat client-only broadcast as complete squad synchronization.
+7. Fika synchronization uses Fika's supported packet/event API. Client operations are sent to the host for validation and relay; do not use client-to-client networking or bypass host authority.
 
 ## Planned work
 
@@ -41,12 +43,11 @@ This first implementation is **local-only**. The toolbar and annotation model do
 
 ### Squad synchronization
 
-- Optional Fika integration, separate from the local planning layer.
-- Host-authoritative marker/drawing changes, validation and relay to all clients.
-- Snapshot/state sync for clients who join or reconnect after annotations were created.
-- Author identity, team color, update/delete permissions and raid/map identity checks.
-- Server/headless support; DME's visual client UI must remain disabled on headless, but its networking endpoint must be able to run there.
-- Bounded packet sizes, rate limits, point-count limits and expiry handling.
+- Experimental Fika packet bridge, host relay, peer snapshot and server/headless endpoint are now present in this branch.
+- Next: verify every operation from two clients and test late joining/reconnection.
+- Add author identity, team color, update/delete permissions and stronger per-raid/map identity checks.
+- Add rate limiting and snapshot batching for large saved plans.
+- Keep the visual client UI disabled on headless while allowing the Fika relay endpoint to run there.
 
 ### Pre-raid planning
 
@@ -76,5 +77,9 @@ The current branch has not been compiled against the user's SPT installation or 
 - Saving/reloading plans and map-definition separation.
 - Input suppression/restoration when the toolbar is opened, closed or the map screen is hidden.
 - Behaviour with MapVariants installed and without it.
+- Fika host with one client: marker, drawing, arrow, circle, erase, undo and clear-floor relay.
+- Fika headless host with two clients.
+- Late join snapshot, reconnect, transit, raid end and a new raid session.
+- A client with no Fika Core installed: local tools must continue to work and Fika companion must remain unloaded.
 
-Fika synchronization is a later milestone and is not included in this local-only implementation.
+Fika synchronization code is included as an experimental optional companion plugin. It has not been built or gameplay-tested; shared squad use remains unverified until the host/client test matrix below passes.
