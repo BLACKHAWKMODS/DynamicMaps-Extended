@@ -100,9 +100,9 @@ namespace DynamicMapsExtended
             Logger.LogInfo($"Extension root: {ExtensionRoot}");
             Logger.LogInfo("Artwork is resolved per floor. Recommended prefers locally prepared Satellite artwork; missing Satellite floors stay on their original DynamicMaps artwork. Raster loading is on-demand and asynchronous.");
             Logger.LogInfo("DynamicMaps keeps ownership of player tracking, quest/extract markers, minimap, floor selection and all marker providers.");
-            Logger.LogInfo("Tactical planning is available as a local map layer. Markers and drawings are saved per DynamicMaps map definition; Fika synchronization is not implemented in this build.");
+            Logger.LogInfo("Tactical planning uses map-local coordinates and saves annotations per DynamicMaps map definition and floor.");
             Logger.LogInfo("MapVariants is optional. When installed, Extended uses its API for supported map-variant integration; without it, normal DynamicMaps maps and artwork remain available.");
-            Logger.LogInfo("Fika is not patched; this addon creates no Fika packets and contains no multiplayer synchronization code.");
+            Logger.LogInfo("Fika integration is isolated in the optional DME Fika Sync companion plugin and uses Fika's public packet/event API; the main DME plugin does not patch Fika player/gameplay synchronization.");
 
             if (DebugEnabled)
                 LogDiagnosticSnapshot("startup");
@@ -171,7 +171,7 @@ namespace DynamicMapsExtended
             FactionColours.LogSnapshot();
             Debug($"Location: {DynamicMapsBridge.DescribeCurrentLocation()}");
             Debug($"Dependencies: DynamicMaps={PluginDetection.Loaded(DynamicMapsGuid)}, MapVariants={PluginDetection.Loaded(MapVariantsGuid)}, FactoryClassic={PluginDetection.Loaded(FactoryClassicGuid)}, Interchange={PluginDetection.Loaded(ManimalInterchangeGuid)}, Lighthouse={PluginDetection.Loaded(ManimalLighthouseGuid)}, Labs={PluginDetection.Loaded(ManimalLabsGuid)}, Icebreaker={PluginDetection.Loaded(ManimalIcebreakerGuid)}");
-            Debug($"Fika presence only (never patched): core={PluginDetection.Loaded(FikaCoreGuid)}, headless={PluginDetection.Loaded(FikaHeadlessGuid)}");
+            Debug($"Fika presence: core={PluginDetection.Loaded(FikaCoreGuid)}, headless={PluginDetection.Loaded(FikaHeadlessGuid)}; optional DME Fika Sync companion handles tactical packets.");
             Debug($"MapVariants API: {MapVariantsBridge.DescribeApi()}");
             Debug($"FactoryClassic API: {FactoryClassicBridge.DescribeApi()}");
             Debug($"Raster cache: {RasterSpritePatch.DescribeCache()}");
