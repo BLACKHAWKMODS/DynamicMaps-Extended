@@ -130,7 +130,7 @@ namespace DynamicMapsExtended
     internal static class TacticalStore
     {
         private const int CurrentVersion = 1;
-        private const int MaxAnnotations = 1000;
+        internal const int MaxAnnotations = 1000;
         private const int MaxPointsPerAnnotation = 512;
         private static readonly HashSet<string> AllowedKinds = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -293,8 +293,9 @@ namespace DynamicMapsExtended
                 File.WriteAllText(temporary, JsonConvert.SerializeObject(document, Formatting.Indented), new UTF8Encoding(false));
 
                 if (File.Exists(path))
-                    File.Delete(path);
-                File.Move(temporary, path);
+                    File.Replace(temporary, path, null);
+                else
+                    File.Move(temporary, path);
                 return true;
             }
             catch (Exception e)
