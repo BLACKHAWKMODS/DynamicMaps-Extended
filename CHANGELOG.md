@@ -2,8 +2,8 @@
 
 ## Unreleased — Tactical map foundation
 
-- Added local tactical markers for Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally.
-- Added coordinate-based freehand drawings, arrows, circles, erasing, undo and clear-floor controls.
+- Added local tactical markers for Enemy/PMC, Boss, Scav, Raider, Rogue, Cultist, Sniper Scav, Danger, Attack, Defend, Loot and Rally.
+- Added coordinate-based freehand drawings, arrows, circles, numbered routes, erasing, undo and clear-floor controls.
 - Added a configurable quick Danger ping (default P) while the map is open.
 - Saved annotations by DynamicMaps map definition and floor; temporary contact reports expire after 30 minutes.
 - Added an optional Fika Sync companion plugin with host-relayed tactical operations and persistent-plan snapshots for late joiners. This transport is experimental and still requires a successful build and multi-client raid test.
