@@ -89,6 +89,7 @@ namespace DynamicMapsExtended
         private bool _drawing;
         private bool _toolbarVisible;
         private bool _bound;
+        private float _nextExpiryCheck;
         private string _mapId;
         private int _selectedFloor;
         private Tool _tool;
@@ -158,6 +159,11 @@ namespace DynamicMapsExtended
             }
 
             UpdateFloor();
+            if (Time.unscaledTime >= _nextExpiryCheck)
+            {
+                _nextExpiryCheck = Time.unscaledTime + 1f;
+                PurgeExpiredContacts();
+            }
 
             var overToolbar = IsOverToolbar(Input.mousePosition);
             SetScrollSuppressed(_editing || overToolbar);
@@ -204,7 +210,8 @@ namespace DynamicMapsExtended
             try
             {
                 var property = AccessTools.Property(_mapView.GetType(), "MapMarkerContainer");
-                return property?.GetValue(_mapView) as GameObject is GameObject go ? go.transform : null;
+                var markerContainer = property?.GetValue(_mapView) as GameObject;
+                return markerContainer == null ? null : markerContainer.transform;
             }
             catch (Exception e)
             {
@@ -469,6 +476,7 @@ namespace DynamicMapsExtended
                 Label = ToolLabel(tool),
                 Colour = ColourHex(colour),
                 Floor = _selectedFloor,
+                ExpiresUtcTicks = IsTemporaryContact(tool) ? DateTime.UtcNow.AddMinutes(30).Ticks : 0,
                 Points = new List<TacticalPoint> { TacticalPoint.FromUnity(point) }
             };
 
@@ -512,15 +520,32 @@ namespace DynamicMapsExtended
             RenderAnnotations();
         }
 
+        private void PurgeExpiredContacts()
+        {
+            if (_document == null)
+                return;
+
+            var now = DateTime.UtcNow.Ticks;
+            var removed = _document.Annotations.RemoveAll(a => a.ExpiresUtcTicks > 0 && a.ExpiresUtcTicks <= now);
+            if (removed > 0)
+            {
+                Save();
+                RenderAnnotations();
+            }
+        }
+
+        private static bool IsTemporaryContact(Tool tool)
+            => tool == Tool.Enemy || tool == Tool.Boss || tool == Tool.Scav || tool == Tool.Danger;
+
         private void UpdateFloor()
         {
             var floor = ReadSelectedFloor();
             if (floor == _selectedFloor)
                 return;
 
-            _selectedFloor = floor;
             if (_drawing)
                 FinishDrawing();
+            _selectedFloor = floor;
             RenderAnnotations();
         }
 
