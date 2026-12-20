@@ -1,5 +1,15 @@
 # DynamicMaps Extended 2.5.0
 
+## Unreleased — Tactical map foundation
+
+- Added local tactical markers for Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally.
+- Added coordinate-based freehand drawings, arrows, circles, erasing, undo and clear-floor controls.
+- Added a configurable quick Danger ping (default P) while the map is open.
+- Saved annotations by DynamicMaps map definition and floor; temporary contact reports expire after 30 minutes.
+- Added an optional Fika Sync companion plugin with host-relayed tactical operations and persistent-plan snapshots for late joiners. This transport is experimental and still requires a successful build and multi-client raid test.
+- Made MapVariants optional for the main DME plugin; variant-aware artwork matching remains available when MapVariants is installed.
+- New configurations now default to DynamicMaps Vanilla artwork. Existing saved artwork preferences are preserved.
+
 ## Unreleased — DynamicMaps 1.3.1 compatibility work
 
 - Removed Extended's custom map-definition injection and dropdown-filter patches. DynamicMaps now owns map loading, addon discovery and map selection.
@@ -22,7 +32,7 @@
 ## Installation
 A clean install is preferred. Close the game, remove the old DynamicMaps-Extended plugin folder, then extract BepInEx into your SPT game folder. Keep your required dependency mods installed.
 All map artwork is bundled; no separate artwork downloads are needed.
-Requires DynamicMaps and MapVariants. Icebreaker requires Manimal Icebreaker. Faction mods are optional and are not included.
+Requires DynamicMaps. MapVariants is optional for variant-aware artwork. Fika Core is optional for shared tactical annotations. Icebreaker requires Manimal Icebreaker. Faction mods are optional and are not included.
 
 Existing custom faction colours are preserved. Unchanged old default colours automatically move to the new palette once. RUAF/Remnant use #899B45, UNTAR #00BFFF and Black Division #555555.
 Only UNTAR leader/officer boss classification is extended. Other factions retain their native marker shapes and visibility rules.
