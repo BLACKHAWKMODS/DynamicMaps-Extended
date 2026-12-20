@@ -28,7 +28,8 @@ If F12 displays an older version after updating, close the game and remove `BepI
 
 ### Map artwork and styles
 
-- Choose **Recommended**, **DynamicMaps Vanilla**, **Satellite**, or **Abstract**, where available.
+- Choose **DynamicMaps Vanilla**, **Recommended**, **Satellite**, or **Abstract**, where available.
+- Fresh configurations start with **DynamicMaps Vanilla** so installing Extended preserves the original map appearance. Existing saved preferences are preserved.
 - Set a global preference or choose a different style for each map in **F12 → DynamicMaps Extended**.
 - Change artwork during a raid or in the Character → Map screen.
 - Style switching preserves the current floor, zoom, position, markers and player trail.
@@ -43,11 +44,21 @@ If F12 displays an older version after updating, close the game and remove `BepI
 - **Manimal Interchange:** support for the backported layout and its floors.
 - **Manimal Labs / LabsBoiler:** support for the expanded layout, with prepared detail levels to improve clarity while moving and zooming the map.
 - **Icebreaker:** Original Satellite and RE3MR artwork options with aligned deck layers. Its 16 mapped decks use DynamicMaps' native floor selector.
-- **MapVariants-aware artwork support:** Extended can prepare the correct artwork for supported variants. MapDef selection remains in DynamicMaps' native map-selection settings.
+- **Optional MapVariants-aware artwork support:** Extended can prepare the correct artwork for supported variants when MapVariants is installed. MapDef selection remains in DynamicMaps' native map-selection settings.
 - Additional artwork for supported standard maps, including Customs, Ground Zero, Factory, Woods, Interchange, The Lab, Reserve, Shoreline, Streets and Labyrinth. Style availability differs by map and floor.
 - Lighthouse uses the available DynamicMaps Vanilla artwork.
 
 The relevant map mods must be installed separately. Extended supplies map-display support; it does not install playable locations.
+
+### Tactical map planning
+
+- A compact toolbar is available on the DynamicMaps map screen when **F12 → DynamicMaps Extended → Tactical Map → EnableTacticalTools** is enabled.
+- Add manual Enemy, Boss, Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Draw freehand paths, directional arrows and circular areas directly on the map.
+- Erase individual annotations or clear the current floor.
+- Tactical annotations use DynamicMaps map-local coordinates, so they follow the map when it is panned, zoomed or rotated. Annotations are isolated by DynamicMaps map definition and floor.
+- Planning annotations are saved locally under the BepInEx configuration folder. Enemy, Boss, Scav and Danger reports expire after 30 minutes to prevent stale contact reports from carrying into later sessions.
+- **This is the first local tactical-tools foundation.** Fika multiplayer synchronization, quick-ping HUD/compass indicators, shared plans, custom notes and pre-raid plan management are not implemented yet.
 
 ### Faction marker colours
 
@@ -88,7 +99,7 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 
 - **SPT 4.1.6 or 4.1.7**
 - [DynamicMaps 1.3.1 or newer](https://github.com/acidphantasm/SPT-DynamicMaps)
-- [MapVariants](https://github.com/LennoxP90/SPT-MapVariants)
+- [MapVariants](https://github.com/LennoxP90/SPT-MapVariants) — optional; required only for MapVariants-aware map-variant integration.
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
 
