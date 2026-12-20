@@ -4,6 +4,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Text;
 using BepInEx;
 using BepInEx.Bootstrap;
 using HarmonyLib;
@@ -18,8 +19,8 @@ namespace DynamicMapsExtended
     public sealed class TacticalFikaPlugin : BaseUnityPlugin
     {
         private const int ProtocolVersion = 1;
-        private const int MaximumPayloadLength = 32768;
-        private const int MaximumPendingOperations = 2000;
+        private const int MaximumPayloadBytes = 24000;
+        private const int MaximumPendingOperations = 500;
 
         private sealed class EventSubscription
         {
@@ -208,9 +209,9 @@ namespace DynamicMapsExtended
             if (string.IsNullOrWhiteSpace(json))
                 return;
 
-            if (json.Length > MaximumPayloadLength)
+            if (!IsPayloadWithinLimit(json))
             {
-                _instance?.Logger.LogWarning($"Tactical operation is too large to synchronize ({json.Length} characters). It remains saved locally.");
+                _instance?.Logger.LogWarning($"Tactical operation is too large to synchronize ({Encoding.UTF8.GetByteCount(json)} bytes). It remains saved locally.");
                 return;
             }
 
@@ -306,7 +307,7 @@ namespace DynamicMapsExtended
                     return;
 
                 if (!string.Equals(operation, "operation", StringComparison.Ordinal) ||
-                    string.IsNullOrWhiteSpace(payload) || payload.Length > MaximumPayloadLength)
+                    string.IsNullOrWhiteSpace(payload) || !IsPayloadWithinLimit(payload))
                     return;
 
                 if (TacticalSyncBridge.ReceiveFromNetwork(payload))
@@ -342,12 +343,20 @@ namespace DynamicMapsExtended
                     _sessionId = session;
                     _instance?.Logger.LogInfo("Received Fika tactical session handshake.");
                     FlushPendingOperations();
+
+                    // Also share persistent plans saved on this client before the raid
+                    // manager was created. Temporary enemy/scav contact reports are excluded.
+                    foreach (var savedOperation in TacticalSyncBridge.ExportSavedOperations())
+                    {
+                        if (IsPayloadWithinLimit(savedOperation))
+                            SendPacket("operation", savedOperation, broadcast: false);
+                    }
                     return;
                 }
 
                 if (!string.Equals(operation, "operation", StringComparison.Ordinal) ||
                     !string.Equals(session, _sessionId, StringComparison.Ordinal) ||
-                    string.IsNullOrWhiteSpace(payload) || payload.Length > MaximumPayloadLength)
+                    string.IsNullOrWhiteSpace(payload) || !IsPayloadWithinLimit(payload))
                     return;
 
                 TacticalSyncBridge.ReceiveFromNetwork(payload);
@@ -358,8 +367,13 @@ namespace DynamicMapsExtended
             }
         }
 
+        private static bool IsPayloadWithinLimit(string payload)
+            => !string.IsNullOrEmpty(payload) && Encoding.UTF8.GetByteCount(payload) <= MaximumPayloadBytes;
+
         private static void SendPacket(string operation, string payload, bool broadcast)
         {
+            if (!IsPayloadWithinLimit(payload))
+                return;
             if (_manager == null || _packetType == null)
                 return;
 
