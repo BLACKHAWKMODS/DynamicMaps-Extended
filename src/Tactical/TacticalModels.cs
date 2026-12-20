@@ -48,6 +48,78 @@ namespace DynamicMapsExtended
             => new UnityEngine.Vector2(X, Y);
     }
 
+    internal sealed class TacticalSyncOperation
+    {
+        public int Version { get; set; } = 1;
+        public string Operation { get; set; } = "";
+        public string MapId { get; set; } = "";
+        public string AnnotationId { get; set; } = "";
+        public int Floor { get; set; }
+        public TacticalAnnotation Annotation { get; set; }
+    }
+
+    public static class TacticalSyncBridge
+    {
+        // Optional Fika integration subscribes to OutgoingOperation. The main DME
+        // assembly has no compile-time dependency on Fika.
+        public static event Action<string> OutgoingOperation;
+        internal static event Action<string> RemoteOperation;
+
+        internal static void PublishUpsert(string mapId, TacticalAnnotation annotation)
+        {
+            Publish(new TacticalSyncOperation
+            {
+                Operation = "upsert",
+                MapId = mapId ?? "",
+                AnnotationId = annotation?.Id ?? "",
+                Floor = annotation?.Floor ?? 0,
+                Annotation = annotation
+            });
+        }
+
+        internal static void PublishDelete(string mapId, string annotationId, int floor)
+        {
+            Publish(new TacticalSyncOperation
+            {
+                Operation = "delete",
+                MapId = mapId ?? "",
+                AnnotationId = annotationId ?? "",
+                Floor = floor
+            });
+        }
+
+        internal static void PublishClearFloor(string mapId, int floor)
+        {
+            Publish(new TacticalSyncOperation
+            {
+                Operation = "clear-floor",
+                MapId = mapId ?? "",
+                Floor = floor
+            });
+        }
+
+        private static void Publish(TacticalSyncOperation operation)
+        {
+            try
+            {
+                OutgoingOperation?.Invoke(JsonConvert.SerializeObject(operation));
+            }
+            catch (Exception e)
+            {
+                Plugin.Debug("Could not publish tactical operation: " + e.Message);
+            }
+        }
+
+        // Called by the optional Fika transport on the receiving client or host.
+        public static void ReceiveFromNetwork(string json)
+        {
+            if (!TacticalStore.ApplyRemote(json))
+                return;
+
+            RemoteOperation?.Invoke(json);
+        }
+    }
+
     internal static class TacticalStore
     {
         private const int CurrentVersion = 1;
@@ -82,6 +154,60 @@ namespace DynamicMapsExtended
             {
                 Plugin.Log?.LogWarning("Could not load tactical plan. A new empty plan will be used: " + e.Message);
                 return empty;
+            }
+        }
+
+        internal static bool ApplyRemote(string json)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(json) || json.Length > 32768)
+                    return false;
+
+                var operation = JsonConvert.DeserializeObject<TacticalSyncOperation>(json);
+                if (operation == null || operation.Version != 1 ||
+                    string.IsNullOrWhiteSpace(operation.MapId) || operation.MapId.Length > 1024)
+                    return false;
+
+                var document = Load(operation.MapId);
+                switch (operation.Operation)
+                {
+                    case "upsert":
+                        if (!IsValid(operation.Annotation) ||
+                            operation.Annotation.ExpiresUtcTicks > 0 && operation.Annotation.ExpiresUtcTicks <= DateTime.UtcNow.Ticks)
+                            return false;
+
+                        var existingIndex = document.Annotations.FindIndex(a =>
+                            string.Equals(a.Id, operation.Annotation.Id, StringComparison.Ordinal));
+                        if (existingIndex >= 0)
+                            document.Annotations[existingIndex] = operation.Annotation;
+                        else if (document.Annotations.Count < MaxAnnotations)
+                            document.Annotations.Add(operation.Annotation);
+                        else
+                            return false;
+                        break;
+
+                    case "delete":
+                        if (string.IsNullOrWhiteSpace(operation.AnnotationId))
+                            return false;
+                        document.Annotations.RemoveAll(a =>
+                            string.Equals(a.Id, operation.AnnotationId, StringComparison.Ordinal));
+                        break;
+
+                    case "clear-floor":
+                        document.Annotations.RemoveAll(a => a.Floor == operation.Floor);
+                        break;
+
+                    default:
+                        return false;
+                }
+
+                return Save(document);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log?.LogWarning("Rejected incoming tactical operation: " + e.Message);
+                return false;
             }
         }
 
