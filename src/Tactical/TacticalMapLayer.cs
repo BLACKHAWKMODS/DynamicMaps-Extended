@@ -733,13 +733,28 @@ namespace DynamicMapsExtended
 
                 var type = mapDef.GetType();
                 var selectionId = AccessTools.Property(type, "SelectionId")?.GetValue(mapDef) as string;
-                if (!string.IsNullOrWhiteSpace(selectionId))
-                    return selectionId.Trim().Replace('\\', '/');
-
                 var displayName = AccessTools.Property(type, "DisplayName")?.GetValue(mapDef) as string ?? "Unknown Map";
                 var internalNames = AccessTools.Property(type, "MapInternalNames")?.GetValue(mapDef) as IEnumerable<string>;
                 var ids = internalNames == null ? "" : string.Join("|", internalNames);
-                return displayName + "|" + ids;
+                var mapId = !string.IsNullOrWhiteSpace(selectionId)
+                    ? selectionId.Trim().Replace('\\', '/')
+                    : displayName + "|" + ids;
+
+                // Newer MapVariants APIs expose an owner:variant identity. Keep tactical
+                // plans isolated between different world versions when that identity is
+                // available, but never require MapVariants for ordinary map usage.
+                var locationId = DynamicMapsBridge.GetCurrentLocationOrNull();
+                if (string.IsNullOrWhiteSpace(locationId))
+                    locationId = internalNames?.FirstOrDefault();
+
+                if (!string.IsNullOrWhiteSpace(locationId))
+                {
+                    var variant = MapVariantsBridge.Resolve(locationId);
+                    if (variant.Managed && variant.Decided && !string.IsNullOrWhiteSpace(variant.SelectedId))
+                        mapId += "|variant=" + variant.SelectedId;
+                }
+
+                return mapId;
             }
             catch (Exception e)
             {
