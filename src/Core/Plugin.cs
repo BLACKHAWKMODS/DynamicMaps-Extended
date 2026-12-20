@@ -8,7 +8,7 @@ namespace DynamicMapsExtended
 {
     [BepInPlugin("com.blkhawk.dynamicmapsextended", "DynamicMaps Extended", "2.5.2")]
     [BepInDependency("com.mpstark.dynamicmaps", BepInDependency.DependencyFlags.HardDependency)]
-    [BepInDependency("com.lennoxp90.mapvariants", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency("com.lennoxp90.mapvariants", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.lennoxp90.factoryclassic", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.manimal.interchange", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("com.manimal.lighthouse", BepInDependency.DependencyFlags.SoftDependency)]
@@ -68,6 +68,7 @@ namespace DynamicMapsExtended
 
             MigrateLegacyConfig();
             MapStyleManager.Bind(Config);
+            TacticalSettings.Bind(Config);
 
             _harmony = new Harmony(Guid);
             _harmony.PatchAll();
@@ -99,6 +100,8 @@ namespace DynamicMapsExtended
             Logger.LogInfo($"Extension root: {ExtensionRoot}");
             Logger.LogInfo("Artwork is resolved per floor. Recommended prefers locally prepared Satellite artwork; missing Satellite floors stay on their original DynamicMaps artwork. Raster loading is on-demand and asynchronous.");
             Logger.LogInfo("DynamicMaps keeps ownership of player tracking, quest/extract markers, minimap, floor selection and all marker providers.");
+            Logger.LogInfo("Tactical planning is available as a local map layer. Markers and drawings are saved per DynamicMaps map definition; Fika synchronization is not implemented in this build.");
+            Logger.LogInfo("MapVariants is optional. When installed, Extended uses its API for supported map-variant integration; without it, normal DynamicMaps maps and artwork remain available.");
             Logger.LogInfo("Fika is not patched; this addon creates no Fika packets and contains no multiplayer synchronization code.");
 
             if (DebugEnabled)
