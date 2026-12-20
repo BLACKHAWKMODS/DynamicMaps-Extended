@@ -100,7 +100,7 @@ namespace DynamicMapsExtended
 
         internal static void Attach(Component mapView)
         {
-            if (mapView == null || !TacticalSettings.Enabled.Value)
+            if (mapView == null)
                 return;
 
             var layer = mapView.GetComponent<TacticalMapLayer>();
@@ -255,8 +255,8 @@ namespace DynamicMapsExtended
             AddButton("ARROW", Tool.Arrow, 0, 2, null, new Color(0.14f, 0.40f, 0.55f));
             AddButton("CIRCLE", Tool.Circle, 1, 2, null, new Color(0.14f, 0.40f, 0.55f));
             AddButton("ERASE", Tool.Erase, 2, 2, null, new Color(0.32f, 0.34f, 0.38f));
-            AddButton("CLEAR FLOOR", Tool.None, 3, 2, ClearFloor, new Color(0.32f, 0.18f, 0.18f));
-            AddButton("CLOSE", Tool.None, 4, 2, () => SetEditing(false), new Color(0.16f, 0.18f, 0.21f));
+            AddButton("UNDO", Tool.None, 3, 2, UndoLast, new Color(0.20f, 0.30f, 0.35f));
+            AddButton("CLEAR FLOOR", Tool.None, 4, 2, ClearFloor, new Color(0.32f, 0.18f, 0.18f));
 
             UpdateToolbarVisuals();
         }
@@ -339,7 +339,7 @@ namespace DynamicMapsExtended
                     button.Label.text = _editing ? "EDIT: ON" : "EDIT: OFF";
                     selected = _editing;
                 }
-                else if (label == "CLOSE" || label == "CLEAR FLOOR")
+                else if (label == "UNDO" || label == "CLEAR FLOOR")
                 {
                     selected = false;
                 }
@@ -494,14 +494,29 @@ namespace DynamicMapsExtended
 
             foreach (var annotation in _document.Annotations.Where(a => a.Floor == _selectedFloor))
             {
-                foreach (var storedPoint in annotation.Points)
+                var points = annotation.Points.Select(p => p.ToUnity()).ToList();
+                var distance = float.MaxValue;
+
+                if (annotation.Kind == "Circle" && points.Count >= 2)
                 {
-                    var distance = (storedPoint.ToUnity() - point).sqrMagnitude;
-                    if (distance < best)
-                    {
-                        best = distance;
-                        nearest = annotation;
-                    }
+                    var radius = Vector2.Distance(points[0], points[1]);
+                    distance = Mathf.Abs(Vector2.Distance(points[0], point) - radius);
+                }
+                else if (points.Count == 1)
+                {
+                    distance = Vector2.Distance(points[0], point);
+                }
+                else
+                {
+                    for (var i = 1; i < points.Count; i++)
+                        distance = Mathf.Min(distance, DistanceToSegment(point, points[i - 1], points[i]));
+                }
+
+                var distanceSquared = distance * distance;
+                if (distanceSquared < best)
+                {
+                    best = distanceSquared;
+                    nearest = annotation;
                 }
             }
 
@@ -513,11 +528,33 @@ namespace DynamicMapsExtended
             RenderAnnotations();
         }
 
+        private void UndoLast()
+        {
+            var last = _document.Annotations.LastOrDefault(a => a.Floor == _selectedFloor);
+            if (last == null)
+                return;
+
+            _document.Annotations.Remove(last);
+            Save();
+            RenderAnnotations();
+        }
+
         private void ClearFloor()
         {
             _document.Annotations.RemoveAll(a => a.Floor == _selectedFloor);
             Save();
             RenderAnnotations();
+        }
+
+        private static float DistanceToSegment(Vector2 point, Vector2 start, Vector2 end)
+        {
+            var segment = end - start;
+            var lengthSquared = segment.sqrMagnitude;
+            if (lengthSquared < 0.0001f)
+                return Vector2.Distance(point, start);
+
+            var t = Mathf.Clamp01(Vector2.Dot(point - start, segment) / lengthSquared);
+            return Vector2.Distance(point, start + segment * t);
         }
 
         private void PurgeExpiredContacts()
