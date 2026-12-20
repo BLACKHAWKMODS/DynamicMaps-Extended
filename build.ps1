@@ -266,7 +266,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'third-party/tarkov-dev-svg-maps/LICENSE.md') -Destination (Join-Path $pluginOut 'ARTWORK-LICENSE.md')
     $docsOut = Join-Path $pluginOut 'docs'
     New-Item -ItemType Directory -Force -Path $docsOut | Out-Null
-    foreach ($doc in @('ARTWORK-MATRIX.md','BUNDLED-MAPS.md','TEST-STATUS.md','DYNAMICMAPS-1.3.1-COMPATIBILITY.md')) { Copy-Item -LiteralPath (Join-Path $SourceRoot ('docs/' + $doc)) -Destination $docsOut }
+    foreach ($doc in @('ARTWORK-MATRIX.md','BUNDLED-MAPS.md','TEST-STATUS.md','DYNAMICMAPS-1.3.1-COMPATIBILITY.md','TACTICAL-ROADMAP.md')) { Copy-Item -LiteralPath (Join-Path $SourceRoot ('docs/' + $doc)) -Destination $docsOut }
 
     # Export optional map definitions through DynamicMaps 1.3.1's native Addons loader.
     # This deliberately replaces the old Extended Harmony patches against the map dropdown.
