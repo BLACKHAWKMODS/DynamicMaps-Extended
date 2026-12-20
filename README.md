@@ -59,7 +59,8 @@ The relevant map mods must be installed separately. Extended supplies map-displa
 - Erase individual annotations or clear the current floor.
 - Tactical annotations use DynamicMaps map-local coordinates, so they follow the map when it is panned, zoomed or rotated. Annotations are isolated by DynamicMaps map definition and floor.
 - Planning annotations are saved locally under the BepInEx configuration folder. Enemy, Boss, Scav and Danger reports expire after 30 minutes to prevent stale contact reports from carrying into later sessions.
-- **This is the first local tactical-tools foundation.** Fika multiplayer synchronization, quick-ping HUD/compass indicators, shared plans, custom notes and pre-raid plan management are not implemented yet.
+- An optional Fika Sync companion plugin relays tactical annotations through the raid host and sends saved planning annotations to late joiners. This transport is experimental and still needs a successful build and multi-client raid test.
+- Quick-ping HUD/compass indicators, a radial marker wheel, marker notes/status, route presets and pre-raid plan management are not implemented yet.
 
 ### Faction marker colours
 
@@ -101,7 +102,7 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 - **SPT 4.1.6 or 4.1.7**
 - [DynamicMaps 1.3.1 or newer](https://github.com/acidphantasm/SPT-DynamicMaps)
 - [MapVariants](https://github.com/LennoxP90/SPT-MapVariants) — optional; required only for MapVariants-aware map-variant integration.
-- [Fika Core](https://github.com/project-fika/Fika-Plugin) — optional; required only for shared tactical annotations in Fika raids.
+- [Fika Core](https://github.com/project-fika/Fika-Plugin) — optional; required only for shared tactical annotations in Fika raids. For squad sync, install the DME package on every client and on the Fika host/headless server so the relay plugin registers the packet. The visual DME plugin disables itself on headless; the Fika relay remains active.
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
 
@@ -119,7 +120,8 @@ Install Factory Classic, Manimal map mods and faction mods separately if you wan
 4. Extract its `BepInEx` folder into your SPT game folder.
 5. Keep the included `Maps`, `Assets` and `AssetCache` folders alongside `DynamicMaps.Extended.dll`.
 6. The ZIP also places `Addons/DynamicMapsExtended` inside the detected DynamicMaps plugin folder. Keep that folder there.
-7. Launch the game. Configure artwork and faction colours in Extended's F12 settings; choose alternate MapDefs in DynamicMaps' native Map Selection settings.
+7. Launch the game. Configure artwork, faction colours and tactical tools in Extended's F12 settings; choose alternate MapDefs in DynamicMaps' native Map Selection settings.
+8. For Fika squad sharing, install the same DME package on the Fika host/headless server as well as every player client. The headless server loads only the optional Fika relay plugin, not the visual map UI.
 
 Your F12 configuration is stored in `BepInEx/config/com.blkhawk.dynamicmapsextended.cfg`. On first launch, the test build copies `com.blackhawk.dynamicmapsextended.cfg` to the new filename when the new file does not already exist. The original config is kept as a backup.
 
