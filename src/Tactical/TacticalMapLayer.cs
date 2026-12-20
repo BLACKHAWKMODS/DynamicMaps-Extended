@@ -142,7 +142,7 @@ namespace DynamicMapsExtended
             foreach (var annotation in _document.Annotations.Where(a => a.ExpiresUtcTicks == 0))
                 TacticalSyncBridge.PublishUpsert(_mapId, annotation);
 
-            Plugin.Log?.LogInfo($"Tactical map ready: {_mapId}; saved annotations={_document.Annotations.Count}. Local planning only; Fika sharing is not enabled yet.");
+            Plugin.Log?.LogInfo($"Tactical map ready: {_mapId}; saved annotations={_document.Annotations.Count}. Local planning is available; optional Fika sync shares annotations when Fika Core and the companion plugin are active.");
         }
 
         private void Update()
