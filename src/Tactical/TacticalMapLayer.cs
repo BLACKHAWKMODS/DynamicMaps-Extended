@@ -156,7 +156,8 @@ namespace DynamicMapsExtended
             if (!enabled)
             {
                 SetScrollSuppressed(false);
-                _drawing = false;
+                if (_drawing)
+                    FinishDrawing();
                 return;
             }
 
@@ -469,6 +470,14 @@ namespace DynamicMapsExtended
             var minPoints = _tool == Tool.Draw ? 2 : 2;
             if (_drawPoints.Count >= minPoints)
             {
+                if (_document.Annotations.Count >= TacticalStore.MaxAnnotations)
+                {
+                    Plugin.Log?.LogWarning($"Tactical annotation limit reached for {_mapId}; remove some markers or drawings before adding more.");
+                    _drawPoints.Clear();
+                    RenderAnnotations();
+                    return;
+                }
+
                 var annotation = new TacticalAnnotation
                 {
                     Kind = _tool.ToString(),
@@ -488,6 +497,12 @@ namespace DynamicMapsExtended
 
         private void AddMarker(Tool tool, Vector2 point)
         {
+            if (_document.Annotations.Count >= TacticalStore.MaxAnnotations)
+            {
+                Plugin.Log?.LogWarning($"Tactical annotation limit reached for {_mapId}; remove some markers or drawings before adding more.");
+                return;
+            }
+
             var colour = ColourForTool(tool);
             var annotation = new TacticalAnnotation
             {
