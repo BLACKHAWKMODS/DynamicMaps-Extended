@@ -135,7 +135,8 @@ namespace DynamicMapsExtended
         private const int MaxPointsPerAnnotation = 512;
         private static readonly HashSet<string> AllowedKinds = new HashSet<string>(StringComparer.Ordinal)
         {
-            "Enemy", "Boss", "Scav", "Danger", "Attack", "Defend", "Loot", "Rally", "Draw", "Arrow", "Circle"
+            "Enemy", "Boss", "Scav", "Danger", "Raider", "Rogue", "Cultist", "SniperScav",
+            "Attack", "Defend", "Loot", "Rally", "Draw", "Arrow", "Circle", "Route"
         };
 
         internal static TacticalDocument Load(string mapId)
