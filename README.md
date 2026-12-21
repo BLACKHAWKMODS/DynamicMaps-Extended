@@ -28,7 +28,8 @@ If F12 displays an older version after updating, close the game and remove `BepI
 
 ### Map artwork and styles
 
-- Choose **Recommended**, **DynamicMaps Vanilla**, **Satellite**, or **Abstract**, where available.
+- Choose **DynamicMaps Vanilla**, **Recommended**, **Satellite**, or **Abstract**, where available.
+- Fresh configurations start with **DynamicMaps Vanilla** so installing Extended preserves the original map appearance. Existing saved preferences are preserved.
 - Set a global preference or choose a different style for each map in **F12 → DynamicMaps Extended**.
 - Change artwork during a raid or in the Character → Map screen.
 - Style switching preserves the current floor, zoom, position, markers and player trail.
@@ -43,11 +44,23 @@ If F12 displays an older version after updating, close the game and remove `BepI
 - **Manimal Interchange:** support for the backported layout and its floors.
 - **Manimal Labs / LabsBoiler:** support for the expanded layout, with prepared detail levels to improve clarity while moving and zooming the map.
 - **Icebreaker:** Original Satellite and RE3MR artwork options with aligned deck layers. Its 16 mapped decks use DynamicMaps' native floor selector.
-- **MapVariants-aware artwork support:** Extended can prepare the correct artwork for supported variants. MapDef selection remains in DynamicMaps' native map-selection settings.
+- **Optional MapVariants-aware artwork support:** Extended can prepare the correct artwork for supported variants when MapVariants is installed. MapDef selection remains in DynamicMaps' native map-selection settings.
 - Additional artwork for supported standard maps, including Customs, Ground Zero, Factory, Woods, Interchange, The Lab, Reserve, Shoreline, Streets and Labyrinth. Style availability differs by map and floor.
 - Lighthouse uses the available DynamicMaps Vanilla artwork.
 
 The relevant map mods must be installed separately. Extended supplies map-display support; it does not install playable locations.
+
+### Tactical map planning
+
+- A compact toolbar is available on the DynamicMaps map screen when **F12 → DynamicMaps Extended → Tactical Map → EnableTacticalTools** is enabled.
+- Add manual Enemy/PMC, Boss, Scav, Raider, Rogue, Cultist, Sniper Scav, Danger, Attack, Defend, Loot and Rally markers.
+- Draw a **Route** with numbered waypoints, or use freehand paths, directional arrows and circular areas.
+- Press **P** by default (configurable in F12) to place a temporary Danger ping at the cursor without entering drawing mode.
+- Erase individual annotations, undo the last change or clear the current floor.
+- Tactical annotations use DynamicMaps map-local coordinates, so they follow the map when it is panned, zoomed or rotated. Annotations are isolated by DynamicMaps map definition and floor, and by MapVariants' exact owner/variant identity when its API provides one.
+- Planning annotations are saved locally under the BepInEx configuration folder. Enemy, Boss, Scav and Danger reports expire after 30 minutes to prevent stale contact reports from carrying into later sessions.
+- An optional Fika Sync companion plugin relays tactical annotations through the raid host and sends saved planning annotations to late joiners. This transport is experimental and still needs a successful build and multi-client raid test.
+- Quick-ping HUD/compass indicators, a radial marker wheel, marker notes/status, route editing/presets and pre-raid plan management are not implemented yet.
 
 ### Faction marker colours
 
@@ -73,7 +86,7 @@ DynamicMaps owns the map viewer, map-loading and map-selection UI, native addon 
 
 Extended supplies its alternate map definitions through DynamicMaps' native `Addons/DynamicMapsExtended` folder. Choose a backport or alternate geometry in DynamicMaps' own **Map Selection** settings. Artwork styles, high-resolution loading, calibration and faction colours remain Extended features.
 
-Extended remains a separate plugin and does not replace the original DynamicMaps installation. It does not patch Fika networking or replace player synchronisation. The client/UI addon disables itself on Fika Headless.
+Extended remains separate from the original DynamicMaps installation. Its optional Fika Sync companion uses Fika's public packet and event API for tactical annotations only; it does not replace or patch Fika's player/gameplay synchronization. The visual DME plugin disables itself on Fika Headless, while the separate Fika Sync companion can run there as the tactical relay endpoint.
 
 ### Performance and diagnostics
 
@@ -88,7 +101,8 @@ Initial artwork loading or switching can still cause a brief hitch; performance 
 
 - **SPT 4.1.6 or 4.1.7**
 - [DynamicMaps 1.3.1 or newer](https://github.com/acidphantasm/SPT-DynamicMaps)
-- [MapVariants](https://github.com/LennoxP90/SPT-MapVariants)
+- [MapVariants](https://github.com/LennoxP90/SPT-MapVariants) — optional; required only for MapVariants-aware map-variant integration.
+- [Fika Core](https://github.com/project-fika/Fika-Plugin) — optional; required only for shared tactical annotations in Fika raids. For squad sync, install the DME package on every client and on the Fika host/headless server so the relay plugin registers the packet. The visual DME plugin disables itself on headless; the Fika relay remains active.
 
 Install Factory Classic, Manimal map mods and faction mods separately if you want their corresponding features.
 
@@ -106,7 +120,8 @@ Install Factory Classic, Manimal map mods and faction mods separately if you wan
 4. Extract its `BepInEx` folder into your SPT game folder.
 5. Keep the included `Maps`, `Assets` and `AssetCache` folders alongside `DynamicMaps.Extended.dll`.
 6. The ZIP also places `Addons/DynamicMapsExtended` inside the detected DynamicMaps plugin folder. Keep that folder there.
-7. Launch the game. Configure artwork and faction colours in Extended's F12 settings; choose alternate MapDefs in DynamicMaps' native Map Selection settings.
+7. Launch the game. Configure artwork, faction colours and tactical tools in Extended's F12 settings; choose alternate MapDefs in DynamicMaps' native Map Selection settings.
+8. For Fika squad sharing, install the same DME package on the Fika host/headless server as well as every player client. The headless server loads only the optional Fika relay plugin, not the visual map UI.
 
 Your F12 configuration is stored in `BepInEx/config/com.blkhawk.dynamicmapsextended.cfg`. On first launch, the test build copies `com.blackhawk.dynamicmapsextended.cfg` to the new filename when the new file does not already exist. The original config is kept as a backup.
 
@@ -125,9 +140,13 @@ Disable detailed logging again after testing. Report issues through [GitHub Issu
 
 ## Building from source
 
-Install a .NET SDK that supports the project and run `build.ps1 -SptRoot "C:/SPT" -NoPause`.
+Install a .NET SDK that supports the project, make sure the prepared artwork cache is present in your SPT installation, and run one command:
 
-The source build creates a base package; the large prepared artwork cache is supplied in the full release ZIP. See [bundling instructions](docs/BUNDLED-MAPS.md). Building does not install the mod or publish a release.
+```powershell
+.\build.ps1 -SptRoot "C:\SPT 4.1"
+```
+
+The script compiles the plugin, stages the base package, validates and copies the prepared artwork, and creates the complete installation ZIP under `artifacts\release`. You no longer need to run `tools\bundle-maps.ps1` separately. The build does not install the mod into SPT or publish a GitHub release. See [bundling details](docs/BUNDLED-MAPS.md).
 
 ## Credits and licences
 

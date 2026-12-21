@@ -27,10 +27,14 @@ try {
     $dynamicMapsDll = Get-ChildItem -LiteralPath $pluginsRoot -Filter 'DynamicMaps.dll' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $dynamicMapsDll) { throw 'DynamicMaps.dll was not found under BepInEx\plugins.' }
     $mapVariantsDll = Get-ChildItem -LiteralPath $pluginsRoot -Filter 'MapVariants.Client.dll' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $mapVariantsDll) { throw 'MapVariants.Client.dll was not found under BepInEx\plugins.' }
 
     Write-Host "DynamicMaps: $($dynamicMapsDll.FullName)"
-    Write-Host "MapVariants: $($mapVariantsDll.FullName)"
+    if ($mapVariantsDll) {
+        Write-Host "MapVariants (optional): $($mapVariantsDll.FullName)"
+    }
+    else {
+        Write-Host 'MapVariants not found; building without variant-aware integration.' -ForegroundColor Yellow
+    }
 
     $managedDir = Join-Path $SptRoot 'EscapeFromTarkov_Data\Managed'
     $newtonsoft = Join-Path $managedDir 'Newtonsoft.Json.dll'
@@ -262,7 +266,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $SourceRoot 'third-party/tarkov-dev-svg-maps/LICENSE.md') -Destination (Join-Path $pluginOut 'ARTWORK-LICENSE.md')
     $docsOut = Join-Path $pluginOut 'docs'
     New-Item -ItemType Directory -Force -Path $docsOut | Out-Null
-    foreach ($doc in @('ARTWORK-MATRIX.md','BUNDLED-MAPS.md','TEST-STATUS.md','DYNAMICMAPS-1.3.1-COMPATIBILITY.md')) { Copy-Item -LiteralPath (Join-Path $SourceRoot ('docs/' + $doc)) -Destination $docsOut }
+    foreach ($doc in @('ARTWORK-MATRIX.md','BUNDLED-MAPS.md','TEST-STATUS.md','DYNAMICMAPS-1.3.1-COMPATIBILITY.md','TACTICAL-ROADMAP.md')) { Copy-Item -LiteralPath (Join-Path $SourceRoot ('docs/' + $doc)) -Destination $docsOut }
 
     # Export optional map definitions through DynamicMaps 1.3.1's native Addons loader.
     # This deliberately replaces the old Extended Harmony patches against the map dropdown.
@@ -393,12 +397,31 @@ try {
     Compress-Archive -Path (Join-Path $stageRoot '*') -DestinationPath $zip -Force
 
     Write-Host ''
-    Write-Host 'BUILD COMPLETE' -ForegroundColor Green
-    Write-Host "Release ZIP: $zip"
+    Write-Host 'BASE BUILD COMPLETE' -ForegroundColor Green
+    Write-Host "Developer base ZIP: $zip"
     Write-Host "All generated build files are contained under: $artifactsRoot"
-    Write-Host 'This is a developer base ZIP, not a complete installation.'
-    Write-Host 'To create the complete ZIP without installing Python, run:'
-    Write-Host ".\tools\bundle-maps.ps1 -SptRoot `"$SptRoot`""
+    Write-Host ''
+    Write-Host 'Packaging the prepared map artwork into the complete installer...' -ForegroundColor Cyan
+
+    $bundleScript = Join-Path $SourceRoot 'tools\bundle-maps.ps1'
+    if (-not (Test-Path -LiteralPath $bundleScript -PathType Leaf)) {
+        throw "Artwork bundler script is missing: $bundleScript"
+    }
+
+    $bundleResult = & $bundleScript -SptRoot $SptRoot -AsBuildStep
+    if (-not [bool]$bundleResult) {
+        throw 'Complete installer packaging failed. See the bundler error above.'
+    }
+
+    $completeZip = Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-GUID-TEST-SPT4.1.6-4.1.7.zip'
+    if (-not (Test-Path -LiteralPath $completeZip -PathType Leaf)) {
+        throw "Bundler reported success but the complete installer ZIP was not found: $completeZip"
+    }
+
+    Write-Host ''
+    Write-Host 'COMPLETE INSTALLER READY' -ForegroundColor Green
+    Write-Host "Complete installation ZIP: $completeZip"
+    Write-Host 'This ZIP includes the compiled DLL and the validated prepared map artwork.'
 }
 catch {
     $ExitCode=1

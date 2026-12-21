@@ -192,7 +192,7 @@ namespace DynamicMapsExtended
             ArtworkMode = config.Bind(
                 "Map Artwork",
                 "Artwork Mode",
-                GlobalRecommended,
+                GlobalOriginal,
                 new ConfigDescription(
                     "Recommended prefers verified Satellite artwork, then real Tarkov.dev Abstract artwork, then DynamicMaps Vanilla. " +
                     "Satellite falls back per floor to Abstract/Vanilla. Abstract falls back per floor to Vanilla.",

@@ -257,7 +257,12 @@ namespace DynamicMapsExtended
             else if (location == "interchange")
             {
                 var mv = MapVariantsBridge.Resolve("Interchange");
-                var manimal = mv.ApiAvailable && mv.Managed && mv.Decided && mv.IsBackport &&
+                var selectedManimal = mv.SelectedOwnerPropertyAvailable &&
+                                      string.Equals(mv.SelectedOwner, Plugin.ManimalInterchangeGuid, StringComparison.OrdinalIgnoreCase);
+                // Only use the broad legacy backport check when the installed API has no SelectedOwner property.
+                // A null SelectedOwner from API 3.3 is a real "unknown/no owner" result, not an old API.
+                var legacyBackport = !mv.SelectedOwnerPropertyAvailable && mv.IsBackport;
+                var manimal = mv.ApiAvailable && mv.Managed && mv.Decided && (selectedManimal || legacyBackport) &&
                               PluginDetection.Loaded(Plugin.ManimalInterchangeGuid) &&
                               ExtensionAssetAvailability.ManimalInterchangeReady;
 
