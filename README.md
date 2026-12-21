@@ -140,9 +140,13 @@ Disable detailed logging again after testing. Report issues through [GitHub Issu
 
 ## Building from source
 
-Install a .NET SDK that supports the project and run `build.ps1 -SptRoot "C:/SPT" -NoPause`.
+Install a .NET SDK that supports the project, make sure the prepared artwork cache is present in your SPT installation, and run one command:
 
-The source build creates a base package; the large prepared artwork cache is supplied in the full release ZIP. See [bundling instructions](docs/BUNDLED-MAPS.md). Building does not install the mod or publish a release.
+```powershell
+.\build.ps1 -SptRoot "C:\SPT 4.1"
+```
+
+The script compiles the plugin, stages the base package, validates and copies the prepared artwork, and creates the complete installation ZIP under `artifacts\release`. You no longer need to run `tools\bundle-maps.ps1` separately. The build does not install the mod into SPT or publish a GitHub release. See [bundling details](docs/BUNDLED-MAPS.md).
 
 ## Credits and licences
 
