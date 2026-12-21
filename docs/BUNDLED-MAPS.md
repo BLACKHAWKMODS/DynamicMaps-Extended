@@ -2,13 +2,13 @@
 
 The complete ZIP contains the addon, all 42 prepared raster packs, 42 previews, 10 warm atlases and 43 provenance/readiness records. Original DynamicMaps and MapVariants remain separate dependencies.
 
-Build the base package with `build.ps1`, then create the complete ZIP using Windows PowerShell 5.1 (no Python installation required):
+Run the complete build with Windows PowerShell 5.1 (no Python installation required):
 
 ```powershell
-.\tools\bundle-maps.ps1 -SptRoot "C:\SPT 4.1"
+.\build.ps1 -SptRoot "C:\SPT 4.1"
 ```
 
-The script reads prepared artwork from `C:\SPT 4.1\BepInEx\plugins\DynamicMaps-Extended`, leaves the base build untouched, and writes the complete ZIP and SHA-256 file under `artifacts\release`.
+This single command compiles the plugin, stages the base package, then invokes the same offline artwork bundler automatically. The bundler reads prepared artwork from `C:\SPT 4.1\BepInEx\plugins\DynamicMaps-Extended`, leaves the base build untouched, and writes the complete ZIP and SHA-256 file under `artifacts\release`. You do not need to run `tools\bundle-maps.ps1` separately; it remains available for manual re-bundling after a successful base build.
 
 The PowerShell bundler reads metadata from the base build and validates the global readiness marker, all 42 per-layer signatures, each NVTILES2 pack layout/index and all PNG dimensions. It copies the verified files into a separate complete staging folder, mirrors only the required preview PNGs into the native addon folders, reuses the central tile packs, creates the ZIP and SHA-256 sidecar, and checks that every expected preview and pack is present in the archive. The source installation and base staging folder are left unchanged.
 
