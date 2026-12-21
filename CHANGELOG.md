@@ -15,6 +15,7 @@
 - Removed Extended's custom map-definition injection and dropdown-filter patches. DynamicMaps now owns map loading, addon discovery and map selection.
 - Alternate definitions for Manimal Interchange, Labs, Factory Classic, Reserve Satellite and Icebreaker are packaged through DynamicMaps' native `Addons` system using real EFT location IDs.
 - The build stages map images relative to each addon MapDef and carries adjacent `.tiles` files so Extended's raster/tile pipeline remains available.
+- The standard `build.ps1` command now compiles the plugin and automatically runs the offline artwork bundler to produce the complete installation ZIP in one pass.
 - Artwork-bound refresh now uses DynamicMaps 1.3.1's viewport/controller resize path rather than obsolete map-view properties.
 - Removed Extended's floor-selection and Icebreaker scrollbar patches; DynamicMaps builds the floor list from MapDef layers, including Icebreaker's 16 decks.
 - Test branch changes the plugin and Harmony GUID to `com.blkhawk.dynamicmapsextended`, bypassing only upstream's exact metadata guard against the old GUID. This is not proof of runtime compatibility and still requires in-game testing.
