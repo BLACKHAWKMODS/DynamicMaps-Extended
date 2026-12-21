@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
-    [string]$SptRoot
+    [string]$SptRoot,
+    [switch]$AsBuildStep
 )
 
 $ErrorActionPreference = 'Stop'
@@ -432,7 +433,7 @@ Third-party artwork terms and attribution remain applicable.
     [IO.File]::WriteAllText(($OutputZip + '.sha256.txt'), $hash + '  ' + [IO.Path]::GetFileName($OutputZip) + [Environment]::NewLine, [Text.Encoding]::ASCII)
 
     Write-Host ''
-    Write-Host 'BUILD COMPLETE' -ForegroundColor Green
+    Write-Host 'BUNDLE COMPLETE' -ForegroundColor Green
     Write-Host "Complete ZIP: $OutputZip"
     Write-Host "Staged complete folder: $FullStageRoot"
     Write-Host "SHA-256: $hash"
@@ -442,5 +443,8 @@ catch {
     Write-Host ''
     Write-Host 'BUNDLE FAILED' -ForegroundColor Red
     Write-Host $_.Exception.Message -ForegroundColor Red
+}
+if ($AsBuildStep) {
+    return ($ExitCode -eq 0)
 }
 exit $ExitCode
