@@ -397,12 +397,31 @@ try {
     Compress-Archive -Path (Join-Path $stageRoot '*') -DestinationPath $zip -Force
 
     Write-Host ''
-    Write-Host 'BUILD COMPLETE' -ForegroundColor Green
-    Write-Host "Release ZIP: $zip"
+    Write-Host 'BASE BUILD COMPLETE' -ForegroundColor Green
+    Write-Host "Developer base ZIP: $zip"
     Write-Host "All generated build files are contained under: $artifactsRoot"
-    Write-Host 'This is a developer base ZIP, not a complete installation.'
-    Write-Host 'To create the complete ZIP without installing Python, run:'
-    Write-Host ".\tools\bundle-maps.ps1 -SptRoot `"$SptRoot`""
+    Write-Host ''
+    Write-Host 'Packaging the prepared map artwork into the complete installer...' -ForegroundColor Cyan
+
+    $bundleScript = Join-Path $SourceRoot 'tools\bundle-maps.ps1'
+    if (-not (Test-Path -LiteralPath $bundleScript -PathType Leaf)) {
+        throw "Artwork bundler script is missing: $bundleScript"
+    }
+
+    $bundleResult = & $bundleScript -SptRoot $SptRoot -AsBuildStep
+    if (-not [bool]$bundleResult) {
+        throw 'Complete installer packaging failed. See the bundler error above.'
+    }
+
+    $completeZip = Join-Path $releaseRoot 'DynamicMaps-Extended-2.5.2-GUID-TEST-SPT4.1.6-4.1.7.zip'
+    if (-not (Test-Path -LiteralPath $completeZip -PathType Leaf)) {
+        throw "Bundler reported success but the complete installer ZIP was not found: $completeZip"
+    }
+
+    Write-Host ''
+    Write-Host 'COMPLETE INSTALLER READY' -ForegroundColor Green
+    Write-Host "Complete installation ZIP: $completeZip"
+    Write-Host 'This ZIP includes the compiled DLL and the validated prepared map artwork.'
 }
 catch {
     $ExitCode=1
