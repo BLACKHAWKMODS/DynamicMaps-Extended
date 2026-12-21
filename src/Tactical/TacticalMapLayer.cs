@@ -900,8 +900,8 @@ namespace DynamicMapsExtended
                 return;
 
             var headLength = 28f;
-            var left = Quaternion.Euler(0f, 0f, 150f) * direction;
-            var right = Quaternion.Euler(0f, 0f, -150f) * direction;
+            var left = (Vector2)(Quaternion.Euler(0f, 0f, 150f) * (Vector3)direction);
+            var right = (Vector2)(Quaternion.Euler(0f, 0f, -150f) * (Vector3)direction);
             DrawSegment(parent, end, end + left * headLength, colour, 7f, scale);
             DrawSegment(parent, end, end + right * headLength, colour, 7f, scale);
         }
